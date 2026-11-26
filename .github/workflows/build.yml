@@ -30,16 +30,17 @@ jobs:
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
       - name: Install Android SDK packages
         run: |
-          sdkmanager "platforms;android-34"
-          sdkmanager "build-tools;34.0.0"
+          sdkmanager --install "platforms;android-34"
+          sdkmanager --install "build-tools;34.0.0"
           yes | sdkmanager --licenses
 
-      - name: Restore persistent signing key
-        id: signing
+      - name: Restore signing key
         uses: actions/cache/restore@v4
         with:
           path: ~/.android/debug.keystore
@@ -68,7 +69,7 @@ jobs:
           ./gradlew assembleRelease
 
       - name: Save signing key
-        if: steps.signing.outputs.cache-hit != 'true'
+        if: always()
         uses: actions/cache/save@v4
         with:
           path: ~/.android/debug.keystore
@@ -78,7 +79,6 @@ jobs:
         run: |
           APK="source/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          echo "APK successfully generated"
           sha256sum "$APK"
 
       - name: Upload APK
