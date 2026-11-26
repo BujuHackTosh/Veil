@@ -1,0 +1,89 @@
+
+name: Build Veil APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'source/**'
+      - '.github/workflows/**'
+  schedule:
+    - cron: '17 2 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platforms;android-34"
+          sdkmanager "build-tools;34.0.0"
+          yes | sdkmanager --licenses
+
+      - name: Restore persistent signing key
+        id: signing
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: veil-debug-signing-v1
+
+      - name: Create Veil configuration
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+          NEXTDNS_PROFILE: ${{ secrets.NEXTDNS_PROFILE }}
+          NEXTDNS_API_KEY: ${{ secrets.NEXTDNS_API_KEY }}
+          WEATHER_CITY: ${{ vars.WEATHER_CITY }}
+        run: |
+          mkdir -p source
+          {
+            echo "TMDB_KEY=$TMDB_KEY"
+            echo "NEXTDNS_PROFILE=$NEXTDNS_PROFILE"
+            echo "NEXTDNS_API_KEY=$NEXTDNS_API_KEY"
+            echo "WEATHER_CITY=$WEATHER_CITY"
+            echo "UPDATE_CHECK=true"
+          } > source/keys.properties
+
+      - name: Build Veil release APK
+        working-directory: source
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+      - name: Save signing key
+        if: steps.signing.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: veil-debug-signing-v1
+
+      - name: Verify APK
+        run: |
+          APK="source/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          echo "APK successfully generated"
+          sha256sum "$APK"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Veil-Android-TV-APK
+          path: source/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30
