@@ -345,9 +345,32 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         }
     }
 
+    /** Ambient's slideshow: striking photos from Wallhaven (on), or the Continue Watching artwork (off). */
+    var ambientPhotos by mutableStateOf(prefs.getBoolean("ambient_photos", true))
+        private set
+    private val wallhaven = dev.veil.launcher.data.Wallhaven(context)
+    var photos by mutableStateOf(wallhaven.photos())
+        private set
+    private var photoJob: Job? = null
+    fun toggleAmbientPhotos() {
+        ambientPhotos = !ambientPhotos
+        prefs.edit().putBoolean("ambient_photos", ambientPhotos).apply()
+        refreshPhotos()
+    }
+    /** Runs at most once a day inside [Wallhaven.refresh]; this just makes sure one pass runs at a time. */
+    private fun refreshPhotos() {
+        if (!ambientPhotos || photoJob?.isActive == true) return
+        photoJob = scope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching { wallhaven.refresh { p -> scope.launch { photos = p } } }
+            }
+        }
+    }
+
     /** Weather every 30 min, blocked counter every 5 min. Cheap to call often. */
     fun refreshExtras() {
         checkForUpdate()
+        refreshPhotos()
         dnsOn = dns.isOn
         dnsResumeAt = dns.resumeAt
         val now = System.currentTimeMillis()

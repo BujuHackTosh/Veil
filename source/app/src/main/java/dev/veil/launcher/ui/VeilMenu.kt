@@ -326,6 +326,18 @@ private fun VeilPanel(state: LauncherState, firstItem: FocusRequester) {
             )
         }
 
+        // Ambient slideshow
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionLabel("AMBIENT")
+            MenuButton(
+                icon = VeilIcons.Sparkle,
+                title = "Ambient pictures: " + if (state.ambientPhotos) "photos" else "Continue Watching",
+                subtitle = if (state.ambientPhotos) "Striking photos from wallhaven.cc, a new one every 30 s"
+                else "Artwork of what you're watching",
+                onClick = state::toggleAmbientPhotos,
+            )
+        }
+
         // Seasonal touches
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("SOUNDS & SEASONAL")

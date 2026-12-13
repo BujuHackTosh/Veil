@@ -29,7 +29,8 @@ More in [`screenshots/`](screenshots).
 - **Privacy pill**: one switch for system-wide ad and tracker blocking via encrypted DNS (NextDNS if you
   have it, otherwise AdGuard DNS), with "pause for 15 minutes / 1 hour" for sites that break. With NextDNS
   it also shows how many trackers it blocked.
-- **Veil Ambient** (screensaver): a slow slideshow of artwork. While music plays (Spotify etc.) it shows
+- **Veil Ambient** (screensaver): a slow slideshow of dramatic landscape and nature photos (storms,
+  aurora, volcanoes, the Milky Way, glaciers…), or of your Continue Watching artwork. While music plays (Spotify etc.) it shows
   the album art with **synced lyrics** (word by word when available), or a full-screen **music visualizer**
   that picks out the kick, snare, hi-hats and vocals, locks onto the tempo and pulses on the beat.
 - **Themes**, colours taken from the artwork, glassy cards that catch the light, soft UI sounds, seasonal
@@ -85,6 +86,9 @@ A TV can't ask for these with a pop-up, so they're granted over ADB (the install
     airings), as the services' sync guides ask.
   - **Open-Meteo**: your chosen city, for the weather.
   - **LRCLIB**: the song currently playing (title, artist, album, length), to get lyrics.
+  - **Wallhaven**: plain searches such as "Iceland" or "storm clouds", plus each result's tags, for the
+    Ambient photos (a few hundred small requests once a day, then the photos themselves). Nothing about
+    you is sent. Switch Ambient to Continue Watching in the Veil menu to stop it.
   - **NextDNS API**: your blocked-tracker stats, if set up.
   - **GitHub**: once a day, asks for the date of Veil's latest code change, to show "update available"
     in the Veil menu. Nothing about you is sent. Switch it off in the Veil menu, or with
@@ -125,9 +129,12 @@ See [`AGENT_INSTALL.md`](AGENT_INSTALL.md) for installing, permissions and perfo
   *Veil uses Trakt but is not endorsed or certified by Trakt.* The four services' app icons are shown on
   the Connect screen only to identify them.
 - Lyrics from [LRCLIB](https://lrclib.net), weather from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
+- Ambient photos from [Wallhaven](https://wallhaven.cc), shown straight from its servers and never stored
+  in this repo. Wallhaven doesn't give license details for its pictures; they belong to their photographers.
+  Veil keeps only real photos (checked by their tags) from its SFW, General category.
 - [Manrope](https://github.com/sharanda/manrope) font, under the SIL Open Font License 1.1
   ([`licenses/OFL-Manrope.txt`](licenses/OFL-Manrope.txt)).
-- NextDNS, Trakt, Simkl, MDBList, WeTrakr, TMDB, Spotify, Nuvio and Stremio are trademarks of their owners. Veil isn't affiliated with any of them.
+- NextDNS, Trakt, Simkl, MDBList, WeTrakr, TMDB, Wallhaven, Spotify, Nuvio and Stremio are trademarks of their owners. Veil isn't affiliated with any of them.
 
 ## License
 

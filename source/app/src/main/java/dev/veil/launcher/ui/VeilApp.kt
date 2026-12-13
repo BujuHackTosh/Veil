@@ -91,6 +91,7 @@ fun VeilApp(state: LauncherState) {
             weeklyBlocked = state.dnsWeekly?.blocked,
             seasonal = state.seasonal,
             lyrics = state.lyricsMusic,
+            photos = if (state.ambientPhotos) state.photos else emptyList(),
         )
     }
 

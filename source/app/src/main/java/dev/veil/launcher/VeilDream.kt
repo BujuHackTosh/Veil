@@ -120,6 +120,11 @@ class VeilDream : DreamService(), LifecycleOwner, SavedStateRegistryOwner {
             weeklyBlocked = VeilCache.weeklyBlocked,
             seasonal = remember { ctx.getSharedPreferences("veil", MODE_PRIVATE).getBoolean("seasonal", true) },
             lyrics = remember { ctx.getSharedPreferences("veil", MODE_PRIVATE).getBoolean("lyrics_music", true) },
+            // The pool the launcher keeps up to date (Veil runs as Home, so it has filled it by now).
+            photos = remember {
+                if (ctx.getSharedPreferences("veil", MODE_PRIVATE).getBoolean("ambient_photos", true))
+                    dev.veil.launcher.data.Wallhaven(ctx).photos() else emptyList()
+            },
             visualizer = remember {
                 ctx.getSharedPreferences("veil", MODE_PRIVATE).getString("music_style", "veil") == "viz" &&
                     dev.veil.launcher.viz.VizSettings.supported(ctx) &&
