@@ -15,7 +15,7 @@ Big artwork, what you're watching, your apps. No ads, no "recommended for you", 
 
 <br>
 
-<img src="assets/veil-demo.gif" alt="Veil on a Google TV Streamer: moving along Continue Watching, the screen takes on each show's artwork" width="100%">
+<img src="screenshots/01-home.png" alt="Veil home screen: full-screen artwork of the show you're watching, Continue Watching and your apps" width="100%">
 
 </div>
 
