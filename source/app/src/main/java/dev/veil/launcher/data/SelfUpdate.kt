@@ -163,4 +163,27 @@ object SelfUpdate {
     }
 
     private const val TAG = "VeilUpdate"
+
+    /**
+     * Android stops Veil to replace it and doesn't bring the home screen back by itself. Right after an update
+     * Veil installed itself (not adb or the install script), open Home again.
+     */
+    class Updated : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+            val pm = context.packageManager
+            val by = runCatching {
+                if (Build.VERSION.SDK_INT >= 30) pm.getInstallSourceInfo(context.packageName).initiatingPackageName
+                else @Suppress("DEPRECATION") pm.getInstallerPackageName(context.packageName)
+            }.getOrNull()
+            Log.i(TAG, "updated (installed by $by)")
+            if (by != context.packageName) return
+            runCatching {
+                context.startActivity(
+                    Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(context.packageName)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }.onFailure { Log.w(TAG, "couldn't reopen after the update", it) }
+        }
+    }
 }

@@ -28,6 +28,12 @@ class MainActivity : ComponentActivity() {
         dev.veil.launcher.ui.Sfx.init(applicationContext)
         dev.veil.launcher.viz.VizSettings.load(applicationContext)
         state = LauncherState(applicationContext, lifecycleScope)
+        // "Updated to Veil x.y.z" once, after an official update.
+        getSharedPreferences("veil", MODE_PRIVATE).let { p ->
+            val last = p.getString("last_version", null)
+            if (BuildConfig.OFFICIAL && last != null && last != BuildConfig.VERSION_NAME) state.showToast("Updated to Veil ${BuildConfig.VERSION_NAME}")
+            if (last != BuildConfig.VERSION_NAME) p.edit().putString("last_version", BuildConfig.VERSION_NAME).apply()
+        }
         // No accessibility tree: Veil's own Home-button helper is an accessibility service, and while any
         // service is on, Compose rebuilds and re-sorts a screen-reader description of every element on
         // every animated frame (measured: ~70% of the main thread in music mode). Focus, navigation and

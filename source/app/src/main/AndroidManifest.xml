@@ -67,6 +67,12 @@
         </activity>
 
         <receiver android:name=".data.SelfUpdate$Receiver" android:exported="false" />
+        <!-- Reopens Veil right after it updated itself. -->
+        <receiver android:name=".data.SelfUpdate$Updated" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Settings across a reinstall, for the install script. Only the ADB shell holds DUMP. -->
         <receiver
