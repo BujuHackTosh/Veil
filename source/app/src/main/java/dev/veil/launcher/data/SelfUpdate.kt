@@ -46,6 +46,9 @@ object SelfUpdate {
         ); true
     }.getOrDefault(false)
 
+    /** The update window opens clean unless an update is actually running. */
+    fun clearIfIdle() { if (!busy) { status = null; progress = 0f } }
+
     /** Runs the whole update; call off the main thread. */
     fun run(context: Context, apkUrl: String, sha256: String?) {
         if (busy) return
@@ -151,7 +154,8 @@ object SelfUpdate {
                     status = "Confirm the update on the screen"
                     confirm?.let { runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                 }
-                PackageInstaller.STATUS_SUCCESS -> status = "Updated. Restarting…" // Android restarts Veil
+                // Arrives after Android restarted Veil, in the new version: nothing to show any more.
+                PackageInstaller.STATUS_SUCCESS -> { status = null; busy = false }
                 else -> {
                     Log.w(TAG, "install status $s: ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
                     status = if (s == PackageInstaller.STATUS_FAILURE_ABORTED) "The update was cancelled"

@@ -586,7 +586,7 @@ fun UpdateDialog(state: LauncherState) {
             Text("Back to close", fontSize = 8.5.sp, color = Veil.Text.copy(alpha = 0.45f))
         }
     }
-    LaunchedEffect(Unit) { delay(120); runCatching { later.requestFocus() } }
+    LaunchedEffect(Unit) { dev.veil.launcher.data.SelfUpdate.clearIfIdle(); delay(120); runCatching { later.requestFocus() } }
 }
 
 /** Weather location search: the TV keyboard (with voice) opens right away; results update as you type. */
