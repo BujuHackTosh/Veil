@@ -15,7 +15,7 @@ Big artwork, what you're watching, your apps. No ads, no "recommended for you", 
 
 <br>
 
-<img src="screenshots/01-home.png" alt="Veil home screen: full-screen artwork of the show you're watching, Continue Watching and your apps" width="100%">
+<img src="assets/veil-demo.gif" alt="Veil on a Google TV Streamer: moving along Continue Watching, the screen takes on each show's artwork" width="100%">
 
 </div>
 
@@ -45,6 +45,14 @@ curl -fsSL https://trbrnt.github.io/Veil/install.sh | bash
 That's it. The installer pairs with the TV using the code it shows, saves the TV's settings so everything can be undone, and installs the latest [release](https://github.com/trbrnt/Veil/releases) with its checksum verified. No USB, no keys, no building. From then on Veil **updates itself** from the Veil menu.
 
 **To remove Veil,** run the same command and choose **Remove Veil**. It puts back the TV's own home screen, screensaver and settings. The installer scripts are open source on the [`gh-pages`](https://github.com/trbrnt/Veil/tree/gh-pages) branch.
+
+### Tested TVs
+
+| TV or streamer | Android | Status |
+|---|---|---|
+| Google TV Streamer 4K | 14 | ✅ Works great (Veil is made on it) |
+
+**Tried it on another TV?** [Tell us how it went](https://github.com/trbrnt/Veil/issues/new?template=1-tv-report.yml): it takes a minute and helps the next person.
 
 <br>
 

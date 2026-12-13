@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Install guide
+    url: https://trbrnt.github.io/Veil/#install
+    about: The one-command installer, with steps for Windows, macOS and Linux.
+  - name: Questions and ideas
+    url: https://github.com/trbrnt/Veil/discussions
+    about: Ask a question or share an idea.
