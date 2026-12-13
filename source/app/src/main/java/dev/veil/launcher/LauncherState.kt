@@ -355,6 +355,31 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         prefs.edit().putString("update_hidden", hiddenUpdate).putLong("update_hidden_src", BuildConfig.SOURCE_TIME).apply()
     }
 
+    /** True while "Check for updates now" is asking GitHub. */
+    var updateChecking by mutableStateOf(false)
+        private set
+    /** When GitHub was last asked (either way), for the menu. */
+    val lastUpdateCheck: Long get() = prefs.getLong("update_checked", 0)
+
+    /** "Check for updates now" in the Veil menu: asks GitHub right away and says what it found. */
+    fun checkForUpdateNow() {
+        if (updateChecking) return
+        updateChecking = true
+        scope.launch {
+            val u = withContext(Dispatchers.IO) { dev.veil.launcher.data.UpdateCheck.latest() }
+            updateChecking = false
+            if (u == null) { showToast("Couldn't reach GitHub. Try again in a moment"); return@launch }
+            prefs.edit().putLong("update_checked", System.currentTimeMillis()).putString("update_sha", u.id)
+                .putLong("update_time", u.time).putString("update_title", u.title).putInt("update_code", u.code)
+                .putString("update_apk", u.apk).putString("update_sha256", u.sha256).apply()
+            latestUpdate = u
+            // Asked on purpose: show it even if it was hidden before.
+            if (hiddenUpdate == u.id) { hiddenUpdate = null; prefs.edit().remove("update_hidden").apply() }
+            if (availableUpdate != null) updateDialog = true
+            else showToast("Veil ${BuildConfig.VERSION_NAME} is the newest version")
+        }
+    }
+
     /** At most once a day, never in the first minutes after boot, silent on any failure. */
     private fun checkForUpdate() {
         if (!updateCheck) return

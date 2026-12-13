@@ -386,7 +386,14 @@ private fun VeilPanel(state: LauncherState, firstItem: FocusRequester) {
             SectionLabel("UPDATES")
             MenuButton(
                 icon = VeilIcons.Sparkle,
-                title = "Check for updates: " + if (state.updateCheck) "on" else "off",
+                title = if (state.updateChecking) "Checking for updates…" else "Check for updates now",
+                subtitle = "You have Veil ${dev.veil.launcher.BuildConfig.VERSION_NAME}" +
+                    (state.lastUpdateCheck.takeIf { it > 0 }?.let { " · last checked ${ago(it)}" } ?: ""),
+                onClick = state::checkForUpdateNow,
+            )
+            MenuButton(
+                icon = VeilIcons.Sparkle,
+                title = "Automatic check: " + if (state.updateCheck) "on" else "off",
                 subtitle = "Once a day, asks GitHub if a newer Veil is out. Nothing about you is sent",
                 onClick = state::toggleUpdateCheck,
             )
