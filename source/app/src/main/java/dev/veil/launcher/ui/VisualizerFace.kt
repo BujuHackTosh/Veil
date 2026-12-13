@@ -87,7 +87,7 @@ fun VisualizerFace(track: NowPlaying.Track, chromeAlpha: Float = 1f) {
             // Render at 960x540; the display hardware scales it to the screen for free. The visuals are soft
             // (the detail lives in the 640x360 feedback buffer), so this looks the same and leaves the GPU
             // room for the lyrics and other animations drawn on top.
-            if (dev.veil.launcher.BuildConfig.LITE_MODE) holder.setFixedSize(640, 360) else holder.setFixedSize(960, 540)
+            if (dev.veil.launcher.data.Config.lite) holder.setFixedSize(640, 360) else holder.setFixedSize(960, 540)
             preserveEGLContextOnPause = true
             setRenderer(renderer)
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY

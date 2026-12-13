@@ -51,6 +51,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // Graphics "automatic": measure this TV once, the first time Home sits on screen for a while.
+        if (!dev.veil.launcher.data.Config.measured) lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) { measureGraphics() }
+        }
         // Idle check for Veil Ambient.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -60,6 +64,27 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * Watches 15 s of real frames on Home (backdrop drifting, nothing else going on). If more than 15% of
+     * them miss the 30 fps the drift needs, this TV gets lite graphics. Runs once; the Veil menu can
+     * override it.
+     */
+    private suspend fun measureGraphics() {
+        delay(8_000)
+        if (state.screen != Screen.HOME || state.ambient || dev.veil.launcher.data.Config.measured) return
+        var frames = 0; var slow = 0
+        val listener = android.view.Window.OnFrameMetricsAvailableListener { _, m, _ ->
+            frames++
+            if (m.getMetric(android.view.FrameMetrics.TOTAL_DURATION) > 34_000_000L) slow++
+        }
+        window.addOnFrameMetricsAvailableListener(listener, android.os.Handler(android.os.Looper.getMainLooper()))
+        try { delay(15_000) } finally { window.removeOnFrameMetricsAvailableListener(listener) }
+        if (state.screen != Screen.HOME || state.ambient || frames < 60) return // interrupted: try another time
+        val lite = slow * 100 / frames > 15
+        android.util.Log.i("VeilPerf", "graphics check: $slow of $frames frames slow -> ${if (lite) "lite" else "full"}")
+        dev.veil.launcher.data.Config.saveAutoLite(lite)
     }
 
     /** Screen off arms the wake-up intro; screen on plays it if Veil is what's showing. */

@@ -1,18 +1,58 @@
 package dev.veil.launcher.data
 
+import dev.veil.launcher.BuildConfig
 import org.json.JSONArray
+import org.json.JSONObject
 import java.time.Instant
 
 /**
- * "Is there a newer Veil on GitHub?" One unauthenticated request to GitHub's public API for the latest
- * commit that changed source/ (README or website edits don't count). No account, ID or device info is sent.
+ * "Is there a newer Veil on GitHub?" One unauthenticated request to GitHub's public API; no account, ID or
+ * device info is sent.
+ *  - Official releases ask for the latest GitHub Release (and can then install it, see [SelfUpdate]).
+ *  - Builds made from source ask for the latest commit that changed source/ (README or website edits
+ *    don't count), and are updated by rebuilding (AGENT_INSTALL.md).
  */
 object UpdateCheck {
     const val REPO = "trbrnt/Veil"
 
-    data class Update(val sha: String, val time: Long, val title: String)
+    /**
+     * [id]: release tag or commit sha. [code]: the release's versionCode (0 for commits).
+     * [apk]/[sha256]: the release file and its checksum, for [SelfUpdate].
+     */
+    data class Update(
+        val id: String, val time: Long, val title: String,
+        val code: Int = 0, val apk: String? = null, val sha256: String? = null,
+    )
 
-    fun latest(): Update? {
+    fun latest(): Update? = if (BuildConfig.OFFICIAL) latestRelease() else latestCommit()
+
+    /** "v3.1.0" → 30100, the same rule as the build (major·10000 + minor·100 + patch). */
+    fun codeOf(tag: String): Int? {
+        val v = tag.removePrefix("v").split('.').map { it.toIntOrNull() ?: return null }
+        return if (v.size == 3) v[0] * 10_000 + v[1] * 100 + v[2] else null
+    }
+
+    private fun latestRelease(): Update? {
+        val (code, text) = runCatching {
+            Http.call("GET", "https://api.github.com/repos/$REPO/releases/latest", mapOf("Accept" to "application/vnd.github+json"))
+        }.getOrNull() ?: return null
+        if (code != 200) return null
+        val r = runCatching { JSONObject(text) }.getOrNull() ?: return null
+        val tag = r.str("tag_name") ?: return null
+        val versionCode = codeOf(tag) ?: return null
+        val assets = r.optJSONArray("assets") ?: return null
+        val apk = (0 until assets.length()).map { assets.getJSONObject(it) }
+            .firstOrNull { it.optString("name").endsWith(".apk") } ?: return null
+        val time = runCatching { Instant.parse(r.str("published_at")).toEpochMilli() }.getOrDefault(0L)
+        val title = r.str("name") ?: tag
+        return Update(
+            tag, time, title, versionCode,
+            apk.str("browser_download_url"),
+            apk.str("digest")?.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:"),
+        )
+    }
+
+    private fun latestCommit(): Update? {
         val (code, text) = runCatching {
             Http.call(
                 "GET", "https://api.github.com/repos/$REPO/commits?path=source&per_page=1",

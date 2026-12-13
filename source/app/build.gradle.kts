@@ -5,10 +5,14 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Official releases (-PveilRelease=true) never read keys.properties: nothing personal (keys, NextDNS
+// profile, weather city) can end up in an APK that's handed to other people. They get only Veil's shared,
+// public app IDs below; everything else is set on each TV with the phone setup page.
+val officialRelease = findProperty("veilRelease") == "true"
 val keys = Properties().apply {
     val f = rootProject.file("keys.properties")
     // Read as UTF-8 so values like non-English city names (é, ø, ü) survive.
-    if (f.exists()) f.reader(Charsets.UTF_8).use { load(it) }
+    if (!officialRelease && f.exists()) f.reader(Charsets.UTF_8).use { load(it) }
 }
 // Veil's shared Trakt app: the default when keys.properties has no Trakt client ID.
 val sharedTrakt = Properties().apply {
@@ -19,11 +23,11 @@ val ownTrakt = keys.getProperty("TRAKT_CLIENT_ID", "").isNotBlank()
 if (!ownTrakt) listOf("TRAKT_CLIENT_ID", "TRAKT_REDIRECT_URI").forEach { k ->
     sharedTrakt.getProperty(k)?.let { keys.setProperty(k, it) }
 }
-// Veil's shared Simkl, MDBList and WeTrakr apps (public device-code apps: a client ID only, no secret), used
-// unless keys.properties has its own.
+// Veil's shared Simkl, MDBList and WeTrakr apps (public device-code apps: a client ID only, no secret) and
+// its shared TMDB key, used unless keys.properties has its own.
 listOf(
     "simkl.properties" to "SIMKL_CLIENT_ID", "mdblist.properties" to "MDBLIST_CLIENT_ID",
-    "wetrakr.properties" to "WETRAKR_CLIENT_ID",
+    "wetrakr.properties" to "WETRAKR_CLIENT_ID", "tmdb.properties" to "TMDB_KEY",
 ).forEach { (file, k) ->
     if (keys.getProperty(k, "").isBlank()) {
         val f = rootProject.file(file)
@@ -41,6 +45,21 @@ val sourceTime: Long = (findProperty("veilSourceTime") as String?)?.toLongOrNull
     p.waitFor()
     out.toLong()
 }.getOrElse { System.currentTimeMillis() / 1000 }
+// Official release version, from the release tag: -PveilVersion=3.1.0 → versionName "3.1.0",
+// versionCode 30100 (major·10000 + minor·100 + patch), so every release is newer than the one before.
+// Builds made from source keep a low versionCode, below any official release.
+val releaseVersion = (findProperty("veilVersion") as String?)?.removePrefix("v")
+val releaseCode: Int? = releaseVersion?.split('.')?.mapNotNull { it.toIntOrNull() }?.let { v ->
+    require(v.size == 3) { "veilVersion must look like 3.1.0" }
+    v[0] * 10_000 + v[1] * 100 + v[2]
+}
+// Official releases are signed with Veil's release key (GitHub Actions secrets → these variables);
+// they refuse to build without it, so a debug-signed APK can never go out as a release.
+val releaseKeystore = System.getenv("VEIL_KEYSTORE")?.takeIf { it.isNotBlank() }
+if (officialRelease) require(releaseKeystore != null && releaseVersion != null) {
+    "Official releases need VEIL_KEYSTORE (+ VEIL_KEYSTORE_PASSWORD, VEIL_KEY_ALIAS) and -PveilVersion"
+}
+
 // Escape non-ASCII as \uXXXX so the generated Java source is encoding-proof.
 fun key(name: String) = "\"" + keys.getProperty(name, "").trim()
     .map { c -> if (c.code > 127) "\\u%04x".format(c.code) else c.toString() }.joinToString("") + "\""
@@ -53,8 +72,8 @@ android {
         applicationId = "dev.veil.launcher"
         minSdk = 28 // Android 9+. Newer-only features are guarded with version checks.
         targetSdk = 34
-        versionCode = 3
-        versionName = "2.1"
+        versionCode = releaseCode ?: 3
+        versionName = releaseVersion ?: "2.1-source"
         buildConfigField("String", "TRAKT_CLIENT_ID", key("TRAKT_CLIENT_ID"))
         buildConfigField("String", "TRAKT_CLIENT_SECRET", key("TRAKT_CLIENT_SECRET"))
         buildConfigField("String", "TRAKT_REDIRECT_URI", key("TRAKT_REDIRECT_URI"))
@@ -70,7 +89,18 @@ android {
         buildConfigField("boolean", "UPDATE_CHECK", (keys.getProperty("UPDATE_CHECK", "true").trim() != "false").toString())
         buildConfigField("long", "SOURCE_TIME", "${sourceTime}L")
         // Lighter graphics for slow TVs (see AGENT_INSTALL.md). Off unless keys.properties has LITE_MODE=true.
+        // True only in official releases: those update themselves from GitHub Releases.
+        buildConfigField("boolean", "OFFICIAL", officialRelease.toString())
         buildConfigField("boolean", "LITE_MODE", (keys.getProperty("LITE_MODE", "false").trim() == "true").toString())
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) create("veil") {
+            storeFile = file(releaseKeystore)
+            storePassword = System.getenv("VEIL_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("VEIL_KEY_ALIAS") ?: "veil"
+            keyPassword = System.getenv("VEIL_KEYSTORE_PASSWORD")
+        }
     }
 
     buildTypes {
@@ -78,7 +108,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            // Builds from source are signed with the computer's own debug key (see AGENT_INSTALL.md).
+            signingConfig = signingConfigs.findByName("veil")?.takeIf { officialRelease } ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

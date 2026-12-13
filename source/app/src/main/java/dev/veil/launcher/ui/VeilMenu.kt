@@ -355,6 +355,32 @@ private fun VeilPanel(state: LauncherState, firstItem: FocusRequester) {
             )
         }
 
+        // Phone setup page and graphics level
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionLabel("SETUP")
+            MenuButton(
+                icon = VeilIcons.Gear,
+                title = "Set up from your phone",
+                subtitle = "Tracker, TMDB, ad blocking, theme… on your phone, over your Wi-Fi",
+                onClick = state::openSetup,
+            )
+            val g = dev.veil.launcher.data.Config.graphics
+            MenuButton(
+                icon = VeilIcons.Wave,
+                title = "Graphics: " + when (g) {
+                    "full" -> "full"
+                    "lite" -> "lite"
+                    else -> "automatic (" + (if (dev.veil.launcher.data.Config.lite) "lite" else "full") + ")"
+                },
+                subtitle = "Lite: a still Home backdrop and a lighter visualizer, for slower TVs",
+                onClick = {
+                    dev.veil.launcher.data.Config.chooseGraphics(
+                        when (g) { "auto" -> "full"; "full" -> "lite"; else -> "auto" },
+                    )
+                },
+            )
+        }
+
         // Update check (one small request a day to GitHub's public API)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("UPDATES")
@@ -503,7 +529,8 @@ fun UpdateDialog(state: LauncherState) {
             Text("UPDATE AVAILABLE", fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = Veil.Accent)
             Text("A newer Veil is out", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
             Text(
-                "Published ${ago(u.time)}. Yours is from $yours.",
+                if (dev.veil.launcher.BuildConfig.OFFICIAL) "Version ${u.id.removePrefix("v")}, published ${ago(u.time)}. You have ${dev.veil.launcher.BuildConfig.VERSION_NAME}."
+                else "Published ${ago(u.time)}. Yours is from $yours.",
                 fontSize = 10.sp, color = Veil.Text.copy(alpha = 0.6f),
             )
             if (u.title.isNotBlank()) {
@@ -512,17 +539,36 @@ fun UpdateDialog(state: LauncherState) {
                 Text(u.title, fontSize = 12.sp, lineHeight = 17.sp)
             }
             Spacer(Modifier.height(2.dp))
-            SectionLabel("HOW TO UPDATE")
-            Text(
-                "Ask your AI agent to \"update Veil\" on the computer you installed it from. It follows the " +
-                    "Updating Veil steps in AGENT_INSTALL.md. Your settings and sign-in stay as they are.",
-                fontSize = 11.sp, lineHeight = 16.sp, color = Veil.Text.copy(alpha = 0.8f),
-            )
+            val official = dev.veil.launcher.BuildConfig.OFFICIAL && u.apk != null
+            val upd = dev.veil.launcher.data.SelfUpdate
+            if (official) {
+                Text(
+                    "Installs in a minute. Your settings, sign-ins and home screen stay as they are.",
+                    fontSize = 11.sp, lineHeight = 16.sp, color = Veil.Text.copy(alpha = 0.8f),
+                )
+                upd.status?.let { msg ->
+                    Text(
+                        if (upd.busy && msg.startsWith("Downloading")) "Downloading… ${(upd.progress * 100).toInt()}%" else msg,
+                        fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Veil.Accent,
+                    )
+                }
+            } else {
+                SectionLabel("HOW TO UPDATE")
+                Text(
+                    "Ask your AI agent to \"update Veil\" on the computer you installed it from. It follows the " +
+                        "Updating Veil steps in AGENT_INSTALL.md. Your settings and sign-in stay as they are.",
+                    fontSize = 11.sp, lineHeight = 16.sp, color = Veil.Text.copy(alpha = 0.8f),
+                )
+            }
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (official) Pill(
+                    onClick = { if (!upd.busy) state.installUpdate() }, padding = PaddingValues(horizontal = 16.dp, vertical = 7.dp),
+                    modifier = Modifier.focusRequester(later),
+                ) { Text(if (upd.busy) "Updating…" else "Update now", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
                 Pill(
                     onClick = { close() }, padding = PaddingValues(horizontal = 16.dp, vertical = 7.dp),
-                    modifier = Modifier.focusRequester(later),
+                    modifier = if (official) Modifier else Modifier.focusRequester(later),
                 ) { Text("Remind me later", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
                 Pill(
                     // The menu hides it once focus has moved off the row (see VeilPanel).

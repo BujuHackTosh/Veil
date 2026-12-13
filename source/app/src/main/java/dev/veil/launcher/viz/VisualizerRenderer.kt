@@ -62,7 +62,7 @@ class VisualizerRenderer(
     private val winter = WinterLayer()
     private val lightLv = FloatArray(10)
     private var seenSkips = VizSettings.skipRequests
-    private var fpsFrames = 0; private var fpsStart = 0L
+    private var fpsFrames = 0; private var fpsStart = 0L; private var slowWindows = 0
 
     // Audio envelopes: quick attack, smooth release (seconds-based, frame-rate independent).
     private var bassEnv = 0f; private var midEnv = 0f; private var trebEnv = 0f
@@ -107,7 +107,7 @@ class VisualizerRenderer(
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         sw = width; sh = height
         // Lite mode (slow TVs): a smaller feedback buffer, about half the pixels to process each frame.
-        val maxW = if (dev.veil.launcher.BuildConfig.LITE_MODE) 448 else 640
+        val maxW = if (dev.veil.launcher.data.Config.lite) 448 else 640
         fw = (width * 2 / 3).coerceIn(320, maxW); fh = (fw * height / width).coerceAtLeast(120)
         gw = fw / 3; gh = fh / 3
         levels = 1 + (31 - Integer.numberOfLeadingZeros(maxOf(fw, fh)))
@@ -173,7 +173,18 @@ class VisualizerRenderer(
         if (nowMs - lastSilentCheck > 3_000) { lastSilentCheck = nowMs; audio.restartIfSilent() }
         fpsFrames++
         if (nowMs - fpsStart > 10_000) {
-            if (fpsStart != 0L) Log.d("VeilViz", "${preset.name}: ${fpsFrames * 1000 / (nowMs - fpsStart)} fps")
+            if (fpsStart != 0L) {
+                val fps = fpsFrames * 1000 / (nowMs - fpsStart)
+                Log.d("VeilViz", "${preset.name}: $fps fps")
+                // Graphics "automatic": a TV that can't hold ~22 fps for half a minute gets lite graphics
+                // (takes effect the next time the visualizer opens).
+                slowWindows = if (fps < 22) slowWindows + 1 else 0
+                val cfg = dev.veil.launcher.data.Config
+                if (slowWindows >= 3 && cfg.graphics == "auto" && !cfg.lite) {
+                    Log.i("VeilPerf", "visualizer below 22 fps for 30 s -> lite graphics")
+                    cfg.saveAutoLite(true)
+                }
+            }
             fpsStart = nowMs; fpsFrames = 0
         }
 

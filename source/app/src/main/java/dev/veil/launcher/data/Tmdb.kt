@@ -74,5 +74,11 @@ class Tmdb(private val key: String) {
         return id
     }
 
-    companion object { private const val IMG = "https://image.tmdb.org/t/p" }
+    companion object {
+        private const val IMG = "https://image.tmdb.org/t/p"
+        private var instance: Tmdb? = null
+        /** One client per key (its caches are shared); a new one when the key changes on the phone setup page. */
+        val shared: Tmdb
+            @Synchronized get() = instance?.takeIf { it.key == Config.tmdbKey } ?: Tmdb(Config.tmdbKey).also { instance = it }
+    }
 }

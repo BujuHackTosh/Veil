@@ -10,7 +10,6 @@ import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.provider.Settings
-import dev.veil.launcher.BuildConfig
 import kotlinx.coroutines.delay
 
 /**
@@ -21,8 +20,8 @@ class PrivateDns(private val context: Context) {
     private val resolver get() = context.contentResolver
 
     /** NextDNS when a profile is configured (enables the blocked counter), otherwise AdGuard DNS. */
-    val hostname: String =
-        BuildConfig.NEXTDNS_PROFILE.takeIf { it.isNotBlank() }?.let { "$it.dns.nextdns.io" } ?: "dns.adguard-dns.com"
+    val hostname: String
+        get() = Config.nextDnsProfile.takeIf { it.isNotBlank() }?.let { "$it.dns.nextdns.io" } ?: "dns.adguard-dns.com"
 
     val canControl: Boolean
         get() = context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
