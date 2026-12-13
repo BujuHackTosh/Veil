@@ -19,6 +19,10 @@ on:
         description: "Draft (not offered as an update until published)"
         type: boolean
         default: true
+      prerelease:
+        description: "Pre-release, for testers (public, but never offered as an update)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -67,6 +71,7 @@ jobs:
           V: ${{ inputs.version }}
           NOTES: ${{ inputs.notes }}
           DRAFT: ${{ inputs.draft }}
+          PRERELEASE: ${{ inputs.prerelease }}
         run: |
           {
             echo "${NOTES:-Veil $V}"
@@ -77,5 +82,6 @@ jobs:
           } > notes.md
           flags=()
           [ "$DRAFT" = "true" ] && flags+=(--draft)
+          [ "$PRERELEASE" = "true" ] && flags+=(--prerelease)
           gh release create "v$V" "dist/veil-$V.apk" "dist/veil-$V.apk.sha256" \
             --title "Veil $V" --notes-file notes.md --target "$GITHUB_SHA" "${flags[@]}"
