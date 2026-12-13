@@ -32,7 +32,9 @@ More in [`screenshots/`](screenshots).
 - **Veil Ambient** (screensaver): a slow slideshow of dramatic landscape and nature photos (storms,
   aurora, volcanoes, the Milky Way, glaciers…), or of your Continue Watching artwork. While music plays (Spotify etc.) it shows
   the album art with **synced lyrics** (word by word when available), or a full-screen **music visualizer**
-  that picks out the kick, snare, hi-hats and vocals, locks onto the tempo and pulses on the beat.
+  that picks out the kick, snare, hi-hats and vocals, locks onto the tempo and pulses on the beat. In December
+  it switches to a **Christmas mode**: winter presets with falling snow, stars that sparkle with the sleigh
+  bells and tree lights that pulse with the music (one switch to turn it off).
 - **Themes**, colours taken from the artwork, glassy cards that catch the light, soft UI sounds, seasonal
   touches (snow in December) and a wake-up intro when the TV turns on.
 - **Made for weak TV hardware**: everything heavy is pre-rendered, and it was profiled on a real device.
