@@ -71,6 +71,7 @@ fun VizSettingsDialog(state: LauncherState) {
     val first = remember { FocusRequester() }
     val nextButton = remember { FocusRequester() }
     var presetName by remember { mutableStateOf("") }
+    val season = remember { VizSettings.christmasSeason() }
 
     Dialog(onDismissRequest = { Sfx.back(); close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Row(
@@ -117,8 +118,14 @@ fun VizSettingsDialog(state: LauncherState) {
                     "Synced lyrics over the visuals, also with Clean screen",
                     VizSettings.lyrics,
                     // Down goes to "Next preset" (otherwise it lands on the nearer "Reset to defaults").
-                    Modifier.focusProperties { down = nextButton },
+                    if (season) Modifier else Modifier.focusProperties { down = nextButton },
                 ) { VizSettings.lyrics = !VizSettings.lyrics; VizSettings.save(context) }
+                if (season) VToggle(
+                    "Christmas mode",
+                    "Winter & Christmas presets with snow, stars and tree lights (until January 6)",
+                    VizSettings.christmas,
+                    Modifier.focusProperties { down = nextButton },
+                ) { VizSettings.christmas = !VizSettings.christmas; VizSettings.save(context) }
                 // Buttons live under the sliders: Left/Right on a slider adjusts it, so Down is how you get here.
                 Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DialogButton("Next preset", VeilIcons.Sparkle, Modifier.focusRequester(nextButton)) { VizSettings.skipRequests++ }

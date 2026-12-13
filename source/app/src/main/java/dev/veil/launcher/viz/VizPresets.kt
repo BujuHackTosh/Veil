@@ -32,6 +32,8 @@ class VizPreset(
             "themeMix", "pa0", "pa1", "pa2", "pb0", "pb1", "pb2", "pc0", "pc1", "pc2", "pd0", "pd1", "pd2",
             // finishing (display pass)
             "echoAlpha", "echoZoom", "solarize", "invertFlash", "flash", "gloss",
+            // winter layers (display pass): falling snow, twinkling stars, tree lights
+            "snow", "stars", "lights",
         )
 
         val DEFAULTS: Map<String, Float> = KEYS.associateWith { 0f } + mapOf(
@@ -47,6 +49,16 @@ class VizPreset(
             "pc0" to c[0], "pc1" to c[1], "pc2" to c[2], "pd0" to d[0], "pd1" to d[1], "pd2" to d[2],
         )
         fun v(x: Float, y: Float, z: Float) = floatArrayOf(x, y, z)
+
+        /**
+         * Two-colour palette: x = 0 gives [from], x = 0.5 gives [to], everything else lies on the line
+         * between them. Hue drift and variations then only slide along that line, so the colours can
+         * never wander off (no muddy browns between red and green, no rainbow).
+         */
+        fun duo(from: FloatArray, to: FloatArray) = pal(
+            FloatArray(3) { (from[it] + to[it]) / 2f }, FloatArray(3) { (from[it] - to[it]) / 2f },
+            floatArrayOf(1f, 1f, 1f), floatArrayOf(0f, 0f, 0f),
+        )
     }
 }
 
@@ -192,10 +204,85 @@ object VizPresets {
             palette = P.pal(P.v(.4f, .35f, .3f), P.v(.3f, .25f, .2f), P.v(.6f, .6f, .6f), P.v(.05f, .35f, .4f))),
     )
 
+    // ---- Christmas mode ----------------------------------------------------------------------
+
+    private val PINE = P.v(.04f, .40f, .20f)
+    private val CRANBERRY = P.v(.55f, .04f, .10f); private val MIDNIGHT = P.v(.04f, .07f, .25f)
+    private val SILVER = P.v(.60f, .68f, .85f); private val EMBER = P.v(.35f, .10f, .02f)
+    private val CANDLE = P.v(1f, .78f, .45f); private val AURORA_G = P.v(.12f, .80f, .45f)
+    private val AURORA_V = P.v(.45f, .22f, .75f); private val ICE_DEEP = P.v(.08f, .30f, .45f)
+    private val ICE = P.v(.80f, .93f, 1f); private val NIGHT = P.v(.02f, .03f, .08f)
+    private val STARLIGHT = P.v(.55f, .60f, .75f); private val BRASS = P.v(.30f, .20f, .06f)
+    private val CHAMPAGNE = P.v(.95f, .88f, .70f); private val SPRUCE = P.v(.10f, .18f, .28f)
+    private val SPICE = P.v(.80f, .32f, .20f); private val FROSTED_PINE = P.v(.62f, .82f, .68f)
+    private val DAWN_BLUE = P.v(.10f, .16f, .34f); private val DAWN_ROSE = P.v(.72f, .50f, .58f)
+
+    /**
+     * Winter and Christmas looks (Visualizer settings → Christmas mode, December 1 – January 6). No theme
+     * tint, so the colours stay festive whatever the Veil theme is. Snow falls in most of them; stars
+     * twinkle with the highs (sleigh bells!), and each tree light pulses with its own part of the music.
+     */
+    val christmas = listOf(
+        // Deep blue night, silver threads, stars and steady snow.
+        preset("Silent Night", *FLUID, "warpSpeed" to 0.4f, "decay" to 0.98f,
+            "wSilk" to 0.8f, "wPlasma" to 0.2f, "wSplat" to 0.3f, "gloss" to 0.3f, "snow" to 1f, "stars" to 1f,
+            palette = P.duo(MIDNIGHT, SILVER)),
+        // Green and violet ribbons rising across a starry sky.
+        preset("Northern Lights", *FLUID, "warpAmp" to 0.004f, "warpSpeed" to 0.5f, "decay" to 0.978f, "advect" to 0.25f,
+            "wSilk" to 0.9f, "wPlasma" to 0.4f, "wSplat" to 0.3f, "snow" to 0.6f, "stars" to 0.8f,
+            palette = P.duo(AURORA_G, AURORA_V)),
+        // Warm wax-and-flame colours, slow and glossy.
+        preset("Candlelight", *FLUID, "warpAmp" to 0.004f, "warpFreq" to 0.9f, "warpSpeed" to 0.4f, "decay" to 0.984f,
+            "advect" to 0.1f, "wDye" to 1f, "wSplat" to 0.6f, "gloss" to 0.7f, "snow" to 0.5f,
+            palette = P.duo(EMBER, CANDLE)),
+        // A string of tree lights, out of focus, each pulsing with its own part of the song.
+        preset("Fairy Lights", *FLUID, "warpSpeed" to 0.45f, "decay" to 0.982f,
+            "wDye" to 0.35f, "wPlasma" to 0.3f, "wSplat" to 0.3f, "gloss" to 0.4f, "lights" to 1f, "snow" to 0.7f,
+            palette = P.duo(NIGHT, SPRUCE)),
+        // Pine-green marble with frosted veins, polished.
+        preset("Evergreen", *FLUID, "warpFreq" to 1.2f, "decay" to 0.978f,
+            "wMarble" to 1f, "wSplat" to 0.5f, "wDye" to 0.3f, "gloss" to 0.9f, "snow" to 0.7f,
+            palette = P.duo(PINE, FROSTED_PINE)),
+        // Deep cranberry folds warming to spice, a few lights glowing behind.
+        preset("Mulled Wine", *FLUID, "warpFreq" to 1.1f, "decay" to 0.98f,
+            "wDye" to 0.9f, "wPlasma" to 0.25f, "wSplat" to 0.6f, "gloss" to 0.6f, "snow" to 0.4f, "lights" to 0.35f,
+            palette = P.duo(CRANBERRY, SPICE)),
+        // Brass and champagne poured like metal, catching the light.
+        preset("Tinsel", *FLUID, "warpFreq" to 1.4f, "decay" to 0.972f,
+            "wMarble" to 1f, "wDye" to 0.4f, "wSplat" to 0.6f, "solarize" to 0.4f, "gloss" to 0.6f, "stars" to 0.5f, "snow" to 0.5f,
+            palette = P.duo(BRASS, CHAMPAGNE)),
+        // Pale ice under a cold light, heavy snow.
+        preset("Frosted Glass", *FLUID, "warpSpeed" to 0.45f, "decay" to 0.98f,
+            "wSilk" to 0.7f, "wPlasma" to 0.5f, "wSplat" to 0.4f, "gloss" to 0.8f, "snow" to 1f,
+            palette = P.duo(ICE_DEEP, ICE)),
+        // Dawn over fresh snow: soft blue melting into a pale rose sky, snow drifting through it.
+        preset("Christmas Morning", *FLUID, "warpSpeed" to 0.4f, "decay" to 0.982f,
+            "wDye" to 0.7f, "wPlasma" to 0.15f, "wSilk" to 0.3f, "wSplat" to 0.4f, "gloss" to 0.4f, "snow" to 0.8f,
+            palette = P.duo(DAWN_BLUE, DAWN_ROSE)),
+        // Almost nothing but the snow and a starry sky.
+        preset("Winter Night", *FLUID, "warpSpeed" to 0.35f, "decay" to 0.985f,
+            "wSilk" to 0.25f, "wPlasma" to 0.1f, "wSplat" to 0.25f, "gloss" to 0.2f, "snow" to 1f, "stars" to 0.7f,
+            palette = P.duo(NIGHT, STARLIGHT)),
+    )
+
+    private val christmasPalettes = listOf(
+        Palette.duo("Evergreen", PINE, FROSTED_PINE, false), Palette.duo("Cranberry", CRANBERRY, SPICE, false),
+        Palette.duo("Candlelit", EMBER, CANDLE, true), Palette.duo("Midnight", MIDNIGHT, SILVER, false),
+        Palette.duo("Aurora", AURORA_G, AURORA_V, false), Palette.duo("Ice", ICE_DEEP, ICE, true),
+        Palette.duo("Tinsel", BRASS, CHAMPAGNE, true),
+    )
+
     // ---- Endless variety ----------------------------------------------------------------------
 
     /** Curated colour families for generated presets. */
-    class Palette(val name: String, val a: FloatArray, val b: FloatArray, val c: FloatArray, val d: FloatArray, val bright: Boolean)
+    class Palette(val name: String, val a: FloatArray, val b: FloatArray, val c: FloatArray, val d: FloatArray, val bright: Boolean) {
+        companion object {
+            fun duo(name: String, from: FloatArray, to: FloatArray, bright: Boolean) = Palette(
+                name, FloatArray(3) { (from[it] + to[it]) / 2f }, FloatArray(3) { (from[it] - to[it]) / 2f },
+                floatArrayOf(1f, 1f, 1f), floatArrayOf(0f, 0f, 0f), bright,
+            )
+        }
+    }
 
     private val palettes = listOf(
         Palette("Indigo", P.v(.2f, .2f, .4f), P.v(.2f, .2f, .3f), P.v(.5f, .5f, .5f), P.v(.6f, .65f, .75f), false),
@@ -219,8 +306,8 @@ object VizPresets {
      * A brand-new preset from the curated building blocks: one main texture, beat blooms, a curated palette,
      * random gloss and motion. Named after its palette and texture ("Indigo Silk", "Copper Marble"...).
      */
-    fun generate(rnd: kotlin.random.Random): VizPreset {
-        val pal = palettes.random(rnd)
+    fun generate(rnd: kotlin.random.Random, christmas: Boolean = false): VizPreset {
+        val pal = (if (christmas) christmasPalettes else palettes).random(rnd)
         val textures = listOf("Drift" to "wDye", "Marble" to "wMarble", "Silk" to "wSilk", "Waters" to "wCaustic", "Clouds" to "wPlasma")
         val (noun, main) = textures.random(rnd)
         val params = mutableListOf(
@@ -243,6 +330,12 @@ object VizPresets {
         if (main == "wCaustic") params += "decay" to 0.955f + 0.015f * rnd.nextFloat()
         if (rnd.nextFloat() < 0.25f) params += "advect" to (rnd.nextFloat() - 0.3f) * 0.4f
         if (pal.bright && rnd.nextFloat() < 0.15f) params += "solarize" to 0.2f + 0.2f * rnd.nextFloat()
+        if (christmas) {
+            params += "themeMix" to 0f
+            params += "snow" to 0.4f + 0.6f * rnd.nextFloat()
+            if (!pal.bright && rnd.nextFloat() < 0.5f) params += "stars" to 0.4f + 0.5f * rnd.nextFloat()
+            if (rnd.nextFloat() < 0.2f) params += "lights" to 0.3f + 0.3f * rnd.nextFloat()
+        }
         return VizPreset(
             "${pal.name} $noun", VizPreset.FLOW_FLUID, 0,
             *(P.pal(pal.a, pal.b, pal.c, pal.d) + params.toTypedArray()),

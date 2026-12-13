@@ -21,6 +21,26 @@ object VizSettings {
     var clean by mutableStateOf(false)
     /** Synced lyrics over the visuals; works on top of Clean screen (then the lyrics are all you see). */
     var lyrics by mutableStateOf(true)
+    /**
+     * Winter & Christmas presets with snow; only offered (and only applies) in [christmasSeason]. Turning it
+     * off lasts for this season only: it switches itself back on next December.
+     */
+    var christmas: Boolean
+        get() = christmasOffSeason != seasonKey()
+        set(on) { christmasOffSeason = if (on) 0 else seasonKey() }
+    /** The season Christmas mode was turned off in (0 = never). Checked live, so a long-running Veil notices. */
+    private var christmasOffSeason by mutableIntStateOf(0)
+
+    /** Which season it is: the year its December falls in. */
+    private fun seasonKey(d: java.time.LocalDate = java.time.LocalDate.now()) =
+        if (d.month == java.time.Month.JANUARY) d.year - 1 else d.year
+
+    /** December 1 – January 6. */
+    fun christmasSeason(d: java.time.LocalDate = java.time.LocalDate.now()) =
+        d.month == java.time.Month.DECEMBER || (d.month == java.time.Month.JANUARY && d.dayOfMonth <= 6)
+
+    /** Read by the render thread when it picks the next preset. */
+    fun christmasActive() = christmas && christmasSeason()
 
     /** The visualizer needs OpenGL ES 3.0; some older/cheaper TV chips only have 2.0. */
     fun supported(context: Context): Boolean = runCatching {
@@ -42,13 +62,15 @@ object VizSettings {
         presetSeconds = p.getFloat("presetSeconds", 30f)
         clean = p.getBoolean("clean", false)
         lyrics = p.getBoolean("lyrics", true)
+        christmasOffSeason = p.getInt("christmasOffSeason", 0)
     }
 
     fun save(context: Context) {
         context.getSharedPreferences("viz", Context.MODE_PRIVATE).edit()
             .putFloat("sensitivity", sensitivity).putFloat("motion", motion).putFloat("trails", trails)
             .putFloat("glow", glow).putFloat("tint", tint).putFloat("brightness", brightness).putFloat("presetSeconds", presetSeconds)
-            .putBoolean("clean", clean).putBoolean("lyrics", lyrics).apply()
+            .putBoolean("clean", clean).putBoolean("lyrics", lyrics)
+            .putInt("christmasOffSeason", christmasOffSeason).apply()
     }
 
     fun reset(context: Context) {

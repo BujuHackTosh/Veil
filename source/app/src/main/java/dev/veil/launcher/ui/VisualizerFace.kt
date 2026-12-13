@@ -166,7 +166,8 @@ fun VisualizerFace(track: NowPlaying.Track, chromeAlpha: Float = 1f) {
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(VeilIcons.Sparkle, contentDescription = null, modifier = Modifier.size(11.dp), tint = Veil.Accent)
+                Icon(if (VizSettings.christmasActive()) VeilIcons.Snowflake else VeilIcons.Sparkle,
+                    contentDescription = null, modifier = Modifier.size(11.dp), tint = Veil.Accent)
                 Spacer(Modifier.width(7.dp))
                 Text(presetName ?: "", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp)
             }

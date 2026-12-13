@@ -67,7 +67,7 @@ private class Particle(
 
 /**
  * A light particle layer for Veil Ambient. Particles live in 0..1 screen space and are drawn with Canvas,
- * capped at ~90 so Ambient stays smooth on the Streamer.
+ * kept small so Ambient stays smooth on the Streamer (snow lives in SnowField).
  */
 @Composable
 fun SeasonalLayer(season: Season, modifier: Modifier = Modifier) {
@@ -76,6 +76,7 @@ fun SeasonalLayer(season: Season, modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) { while (true) withFrameNanos { frame = it } }
     val rnd = remember { Random(System.nanoTime()) }
     val particles = remember(season) { ArrayList<Particle>().also { seed(season, it, rnd) } }
+    val snow = remember(season) { if (season == Season.SNOW || season == Season.COUNTDOWN) SnowField(rnd) else null }
     var last by remember { mutableLongStateOf(0L) }
     var burstTimer by remember { mutableLongStateOf(0L) }
 
@@ -86,13 +87,7 @@ fun SeasonalLayer(season: Season, modifier: Modifier = Modifier) {
             last = now
             val w = size.width; val h = size.height
             when (season) {
-                Season.SNOW, Season.COUNTDOWN -> particles.forEach { p ->
-                    p.phase += dt
-                    p.y += p.vy * dt
-                    p.x += (p.vx + sin(p.phase * 1.3f) * 0.012f) * dt
-                    if (p.y > 1.05f) { p.y = -0.05f; p.x = rnd.nextFloat() }
-                    drawCircle(Color.White.copy(alpha = p.color.alpha), radius = p.size, center = Offset(p.x * w, p.y * h))
-                }
+                Season.SNOW, Season.COUNTDOWN -> snow?.drawFrame(this, dt)
                 Season.EMBERS -> particles.forEach { p ->
                     p.phase += dt
                     p.y -= p.vy * dt
@@ -160,10 +155,7 @@ private fun Countdown(modifier: Modifier) {
 
 private fun seed(season: Season, out: ArrayList<Particle>, r: Random) {
     when (season) {
-        Season.SNOW, Season.COUNTDOWN -> repeat(90) {
-            out += Particle(r.nextFloat(), r.nextFloat(), (r.nextFloat() - 0.5f) * 0.01f, 0.025f + r.nextFloat() * 0.05f,
-                1.5f + r.nextFloat() * 3.5f, r.nextFloat() * 6f, Color.White.copy(alpha = 0.35f + r.nextFloat() * 0.5f))
-        }
+        Season.SNOW, Season.COUNTDOWN -> Unit // SnowField
         Season.EMBERS -> repeat(55) {
             out += Particle(r.nextFloat(), r.nextFloat(), 0f, 0.02f + r.nextFloat() * 0.05f,
                 1.5f + r.nextFloat() * 2.5f, r.nextFloat() * 6f,
