@@ -8,7 +8,7 @@ import java.time.Instant
 /**
  * "Is there a newer Veil on GitHub?" One unauthenticated request to GitHub's public API; no account, ID or
  * device info is sent.
- *  - Official releases ask for the latest GitHub Release (and can then install it, see [SelfUpdate]).
+ *  - Official releases ask for the newest GitHub Release, betas included (and can install it, see [SelfUpdate]).
  *  - Builds made from source ask for the latest commit that changed source/ (README or website edits
  *    don't count), and are updated by rebuilding (AGENT_INSTALL.md).
  */
@@ -32,12 +32,16 @@ object UpdateCheck {
         return if (v.size == 3) v[0] * 10_000 + v[1] * 100 + v[2] else null
     }
 
+    /** The highest-versioned published release, betas (pre-releases) included; drafts are never listed. */
     private fun latestRelease(): Update? {
         val (code, text) = runCatching {
-            Http.call("GET", "https://api.github.com/repos/$REPO/releases/latest", mapOf("Accept" to "application/vnd.github+json"))
+            Http.call("GET", "https://api.github.com/repos/$REPO/releases?per_page=20", mapOf("Accept" to "application/vnd.github+json"))
         }.getOrNull() ?: return null
         if (code != 200) return null
-        val r = runCatching { JSONObject(text) }.getOrNull() ?: return null
+        val all = runCatching { JSONArray(text) }.getOrNull() ?: return null
+        val r = (0 until all.length()).map { all.getJSONObject(it) }
+            .filter { !it.optBoolean("draft") && codeOf(it.optString("tag_name")) != null }
+            .maxByOrNull { codeOf(it.optString("tag_name"))!! } ?: return null
         val tag = r.str("tag_name") ?: return null
         val versionCode = codeOf(tag) ?: return null
         val assets = r.optJSONArray("assets") ?: return null

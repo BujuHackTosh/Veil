@@ -208,7 +208,9 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
 
     fun onHomePressed() {
         if (screen == Screen.CONNECT) cancelConnect()
-        if (screen == Screen.SETUP) dev.veil.launcher.data.Config.setSetupDone()
+        // The setup screen stays until "Skip for now" or the phone's Finish: Home intents also arrive on their
+        // own (the Home-button helper bringing Veil back after the TV's launcher), and must not close it.
+        if (screen == Screen.SETUP) { resetIdle(); return }
         sheet = null
         privacySheet = false
         musicSheet = false

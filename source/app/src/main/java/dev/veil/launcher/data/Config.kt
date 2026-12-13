@@ -18,6 +18,13 @@ import dev.veil.launcher.BuildConfig
 object Config {
     private lateinit var prefs: SharedPreferences
 
+    /** True once after the install script asked for the phone setup (OPEN_SETUP); clears itself. */
+    fun takeSetupRequest(): Boolean {
+        if (!::prefs.isInitialized || !prefs.getBoolean("open_setup", false)) return false
+        prefs.edit().remove("open_setup").commit()
+        return true
+    }
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("config", Context.MODE_PRIVATE)
         graphics = prefs.getString("graphics", "auto") ?: "auto"

@@ -47,10 +47,12 @@ class SetupServer(private val context: Context, private val state: LauncherState
                 thread(isDaemon = true) { runCatching { c.use { handle(it) } }.onFailure { Log.w(TAG, "request failed", it) } }
             }
         }
+        current = this
         Log.i(TAG, "phone setup on port $port")
     }
 
     fun stop() {
+        if (current === this) current = null
         running = false
         runCatching { socket?.close() }
         socket = null
@@ -201,10 +203,12 @@ h1{font-size:26px;letter-spacing:-.02em;margin:16px 0 8px}p{color:rgba(244,245,2
             ?.map { it.address }?.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }?.hostAddress
     }.getOrNull()
 
-    private companion object {
+    companion object {
         const val TAG = "VeilSetup"
         val PORTS = 8737..8747
         const val ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789"
         val random = SecureRandom()
+        /** The server that's running (the setup screen is open), for the install script's SETUP_URL. */
+        @Volatile var current: SetupServer? = null
     }
 }

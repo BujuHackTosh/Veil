@@ -15,10 +15,31 @@ no tracking.
 
 More in [`screenshots/`](screenshots).
 
-> **Installing:** Veil is built from source with *your own* API keys. The easiest way is to give this repo
-> to an AI coding agent (for example Claude Code) and ask it to follow
-> **[`AGENT_INSTALL.md`](AGENT_INSTALL.md)**. It checks your TV, asks for your keys, backs up your settings,
-> and confirms before it changes anything.
+## Install (beta)
+
+One command on a computer on the same Wi-Fi as the TV. No keys, no building, no USB:
+
+```powershell
+# Windows (PowerShell)
+irm https://trbrnt.github.io/Veil/install.ps1 | iex
+```
+```sh
+# macOS / Linux
+curl -fsSL https://trbrnt.github.io/Veil/install.sh | bash
+```
+
+Turn on **Developer options** on the TV first (Settings → System → About → click *Build* 7 times), then
+**Wireless debugging** (or USB/Network debugging). The installer pairs with the TV using the code it shows,
+saves the TV's settings so everything can be undone, installs the latest official release from
+[Releases](https://github.com/trbrnt/Veil/releases) (checksum verified) and opens Veil's setup on your phone:
+tracker, TMDB account, ad blocking, theme. Veil then updates itself from inside the Veil menu. Run it again
+and choose **Remove Veil** to put everything back.
+
+> **Beta:** so far it's tested on the Google TV Streamer. Feedback and issues are welcome. The installer
+> scripts are open source on the [`gh-pages`](https://github.com/trbrnt/Veil/tree/gh-pages) branch.
+
+Prefer to build it yourself (or change the code)? Give this repo to an AI coding agent and ask it to follow
+**[`AGENT_INSTALL.md`](AGENT_INSTALL.md)**.
 
 ## What you get
 
@@ -42,13 +63,15 @@ More in [`screenshots/`](screenshots).
 ## Requirements
 
 - An Android TV or Google TV, **Android 9 or newer**, controllable over ADB (developer options).
-- A computer (Windows, macOS or Linux) with JDK 17 and the Android SDK command-line tools. Gradle comes
-  with the repo (`source/gradlew`).
-- **Your own free API keys** (the repo contains none, apart from Veil's shared tracker apps):
+- A computer (Windows, macOS or Linux), once, for the installer.
+
+The rest of this section is for **building from source**. That needs JDK 17 and the Android SDK command-line
+tools (Gradle comes with the repo, `source/gradlew`). No keys are required: the build uses Veil's shared
+apps, and everything personal is set on the TV with the phone setup. Optional keys:
 
 | Key | Needed for | Where |
 |---|---|---|
-| TMDB API key | Artwork and title logos (**required**) | themoviedb.org → Settings → API |
+| TMDB API key | Not needed: Veil's shared TMDB app is built in. Optional, to use your own | themoviedb.org → Settings → API |
 | Trakt / Simkl / MDBList / WeTrakr client ID | Not needed: Veil's shared apps are built in. Optional, to use your own | trakt.tv/oauth/applications, simkl.com/settings/developer, mdblist.com/developer, wetrakr.com/profile/settings/api |
 | NextDNS profile + API key | NextDNS blocking and the blocked counter (optional) | my.nextdns.io |
 
@@ -103,14 +126,16 @@ A TV can't ask for these with a pop-up, so they're granted over ADB (the install
 ## Updating
 
 When a newer Veil is out, a small dot appears on the "veil" button and the Veil menu says **Update
-available**. Ask your AI agent to update Veil: it follows the *Updating Veil* section of
-[`AGENT_INSTALL.md`](AGENT_INSTALL.md) (pull, rebuild on the same computer, install over the old one). Your
-permissions, sign-in and settings stay as they are.
+available**. With the installer's official release, choose **Update now**: Veil downloads it from GitHub,
+checks it and installs it (Android may ask you to confirm). If you built Veil yourself, ask your AI agent to
+update it: it follows the *Updating Veil* section of [`AGENT_INSTALL.md`](AGENT_INSTALL.md). Your
+permissions, sign-in and settings stay as they are either way.
 
 ## Undo
 
-The install guide has the agent save your TV's current settings and write an **undo script** for your TV
-first. Running it brings back your original home screen, screensaver, DNS and permissions. Veil itself can
+Run the installer again and choose **Remove Veil**: it restores the home screen, screensaver, DNS and
+accessibility settings it saved before installing, and removes Veil. If you built Veil yourself, the install
+guide has the agent save your TV's current settings and write an **undo script** for your TV first. Running it brings back your original home screen, screensaver, DNS and permissions. Veil itself can
 then be removed with `adb uninstall dev.veil.launcher`. Nothing on the TV's system is removed or modified.
 
 ## Building

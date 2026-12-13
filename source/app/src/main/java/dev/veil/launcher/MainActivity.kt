@@ -128,6 +128,8 @@ class MainActivity : ComponentActivity() {
         state.refreshExtras()
         state.refreshApps()
         state.refreshWatching()
+        // After onNewIntent's "Home pressed", so the setup screen it asked for stays open.
+        if (dev.veil.launcher.data.Config.takeSetupRequest()) state.openSetup()
     }
 
     override fun onNewIntent(intent: Intent) {

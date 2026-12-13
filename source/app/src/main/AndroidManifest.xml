@@ -68,6 +68,19 @@
 
         <receiver android:name=".data.SelfUpdate$Receiver" android:exported="false" />
 
+        <!-- Settings across a reinstall, for the install script. Only the ADB shell holds DUMP. -->
+        <receiver
+            android:name=".SettingsTransfer"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="dev.veil.launcher.EXPORT_SETTINGS" />
+                <action android:name="dev.veil.launcher.IMPORT_SETTINGS" />
+                <action android:name="dev.veil.launcher.SETUP_URL" />
+                <action android:name="dev.veil.launcher.OPEN_SETUP" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".HomeButtonService"
             android:exported="true"
