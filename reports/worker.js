@@ -20,7 +20,7 @@ const ANDROID = /^\d{1,2}(\.\d{1,2}){0,2}$/;
 const VEIL = /^(v?\d{1,2}\.\d{1,3}\.\d{1,3}|test)$/;
 const ERROR = /^(INSTALL_FAILED_[A-Z_]{1,40}|[a-z][a-z-]{0,23})?$/;
 const ONE_OF = {
-  os: ["windows", "macos", "linux"],
+  os: ["windows", "macos", "linux", "android"],
   kind: ["install", "update"],
   result: ["ok", "failed", "stopped"],
   stage: ["download", "backup", "install", "setup", "done"],
@@ -62,12 +62,13 @@ async function route(req, env) {
     }
     return json({ v: 1, updated: dayOf(Date.now()), works_at: WORKS_AT, tvs }, 200, { "Cache-Control": "public, max-age=3600" });
   }
-  if (p === "/" || p === "/hide") {
+  if (p === "/" || p === "/hide" || p === "/delete") {
     if (!(await env.DASH_LIMIT.limit({ key: ip })).success) return text("Too many requests, wait a minute", 429);
     if (!(await authorized(req, env))) {
       return text("Veil install reports: sign in with the dashboard password.", 401, { "WWW-Authenticate": 'Basic realm="Veil reports", charset="UTF-8"' });
     }
     if (p === "/hide") return hide(req, env);
+    if (p === "/delete") return remove(req, env);
     if (req.method !== "GET") return text("Method not allowed", 405);
     return dashboard(env);
   }
@@ -198,6 +199,17 @@ async function hide(req, env) {
   return new Response(null, { status: 204 });
 }
 
+// Deleting reports (for example your own tests): one report, or everything from one TV. Same protection as /hide.
+async function remove(req, env) {
+  if (req.method !== "POST" || req.headers.get("x-veil-dashboard") !== "1") return text("Not allowed", 403);
+  let b;
+  try { b = await req.json(); } catch { return text("Not JSON", 400); }
+  if (Number.isInteger(b.rid) && b.rid > 0) await env.DB.prepare("DELETE FROM reports WHERE rid = ?").bind(b.rid).run();
+  else if (typeof b.tv === "string" && TV_ID.test(b.tv)) await env.DB.prepare("DELETE FROM reports WHERE tv = ?").bind(b.tv).run();
+  else return text("Bad request", 400);
+  return new Response(null, { status: 204 });
+}
+
 async function dashboard(env) {
   const now = Date.now();
   const since30 = Math.floor(now / 1000) - 30 * 86400;
@@ -221,14 +233,16 @@ async function dashboard(env) {
             WHERE r2.model_key = r.model_key ORDER BY ts DESC LIMIT 1) AS latest,
          (SELECT 1 FROM hidden h WHERE h.model_key = r.model_key) AS hidden
        FROM reports r GROUP BY model_key ORDER BY works DESC, last DESC`),
-    q(`SELECT ts, brand, manufacturer, model, device, android, veil, os, kind, result, stage, error
-       FROM reports WHERE result != 'ok' ORDER BY ts DESC LIMIT 60`),
+    q(`SELECT rid, tv, ts, brand, manufacturer, model, device, android, sdk, veil, os, kind, result, stage, error,
+         (SELECT COUNT(*) FROM reports r2 WHERE r2.tv = r.tv) AS from_tv
+       FROM reports r WHERE result != 'ok' ORDER BY ts DESC LIMIT 60`),
     q(`SELECT day, SUM(result = 'ok') AS ok, SUM(result = 'failed') AS failed, SUM(result = 'stopped') AS stopped
        FROM reports WHERE ts >= ? GROUP BY day`, since30),
     q(`SELECT os AS k, COUNT(*) AS n FROM reports WHERE ts >= ? GROUP BY os ORDER BY n DESC`, since30),
     q(`SELECT veil AS k, COUNT(*) AS n FROM reports WHERE ts >= ? GROUP BY veil ORDER BY n DESC LIMIT 6`, since30),
-    q(`SELECT ts, brand, manufacturer, model, device, android, veil, os, kind, result, stage, error, started, home_direct
-       FROM reports ORDER BY ts DESC LIMIT 40`),
+    q(`SELECT rid, tv, ts, brand, manufacturer, model, device, android, sdk, veil, os, kind, result, stage, error, started, home_direct,
+         (SELECT COUNT(*) FROM reports r2 WHERE r2.tv = r.tv) AS from_tv
+       FROM reports r ORDER BY ts DESC LIMIT 60`),
   ]);
   const t = totals[0];
   const rate = t.ok30 + t.failed30 ? Math.round(100 * t.ok30 / (t.ok30 + t.failed30)) : null;
@@ -258,16 +272,26 @@ async function dashboard(env) {
     </tr>`;
   }).join("");
 
+  // "When" shows the exact UTC time on hover; the TV cell names the TV's random number (to spot your own tests).
+  const when = p => `<td class="dim" title="${esc(new Date(p.ts * 1000).toUTCString())}">${ago(p.ts, now)}</td>`;
+  const tvCell = p => `<td><b>${esc(name(p))}</b><small>${esc(p.brand)} · ${esc(p.model)} · ${esc(p.device)}</small>
+      <small>Android ${esc(p.android)} (SDK ${p.sdk}) · Veil ${esc(p.veil)} · TV <code>${esc(p.tv.slice(0, 6))}</code></small></td>`;
+  const fromCell = p => `<td><span class="pill src">${esc(sourceName(p.os))}</span></td>`;
+  const delCell = p => `<td class="acts"><button class="del" data-rid="${p.rid}">Delete</button>${p.from_tv > 1
+      ? `<button class="del" data-tv="${esc(p.tv)}" data-n="${p.from_tv}" title="Every report from TV ${esc(p.tv.slice(0, 6))}">All ${p.from_tv} from this TV</button>` : ""}</td>`;
+
   const problemRows = problems.map(p => `<tr>
-      <td class="dim">${ago(p.ts, now)}</td><td><b>${esc(name(p))}</b><small>Android ${esc(p.android)} · Veil ${esc(p.veil)} · ${esc(osName(p.os))}</small></td>
-      <td><span class="pill ${p.result === "failed" ? "bad" : "soft"}">${p.result === "failed" ? "Failed" : "Stopped"}</span></td>
-      <td>${esc(stageName(p.stage))}</td><td><code>${esc(p.error || "-")}</code></td><td class="dim">${esc(p.kind)}</td>
+      ${when(p)}${tvCell(p)}${fromCell(p)}
+      <td><span class="pill ${p.result === "failed" ? "bad" : "soft"}">${p.result === "failed" ? "Failed" : "Stopped"}</span><small>${p.kind === "update" ? "Updating" : "New install"}</small></td>
+      <td>${esc(stageName(p.stage))}<small><code>${esc(p.error || "-")}</code> ${esc(errorName(p.error))}</small></td>
+      ${delCell(p)}
     </tr>`).join("");
 
   const recentRows = recent.map(p => `<tr>
-      <td class="dim">${ago(p.ts, now)}</td><td><b>${esc(name(p))}</b><small>Android ${esc(p.android)} · Veil ${esc(p.veil)} · ${esc(osName(p.os))}</small></td>
-      <td><span class="pill ${p.result === "ok" ? "ok" : p.result === "failed" ? "bad" : "soft"}">${p.result === "ok" ? "Worked" : p.result === "failed" ? "Failed" : "Stopped"}</span></td>
-      <td>${esc(p.kind)}</td><td class="dim">${p.result === "ok" ? (p.started ? "Veil started" : "didn't answer") + (p.home_direct ? "" : " · Home via Google") : esc(stageName(p.stage)) + (p.error ? " · " + esc(p.error) : "")}</td>
+      ${when(p)}${tvCell(p)}${fromCell(p)}
+      <td><span class="pill ${p.result === "ok" ? "ok" : p.result === "failed" ? "bad" : "soft"}">${p.result === "ok" ? "Worked" : p.result === "failed" ? "Failed" : "Stopped"}</span><small>${p.kind === "update" ? "Updating" : "New install"}</small></td>
+      <td class="dim">${p.result === "ok" ? (p.started ? "Veil started" : "Veil didn't answer") + (p.home_direct ? "" : " · Home via Google") : esc(stageName(p.stage)) + (p.error ? ` · <code>${esc(p.error)}</code> ${esc(errorName(p.error))}` : "")}</td>
+      ${delCell(p)}
     </tr>`).join("");
 
   const body = `
@@ -282,7 +306,7 @@ async function dashboard(env) {
   <section class="card"><h2>Last 30 days</h2>${chart(days)}
     <div class="legend"><span><i class="ok"></i>Worked</span><span><i class="bad"></i>Failed</span><span><i class="soft"></i>Stopped by the person</span></div></section>
   <section class="split">
-    <div class="card"><h2>Installer</h2>${bars(oses.map(o => ({ k: osName(o.k), n: o.n })))}</div>
+    <div class="card"><h2>Installed from</h2>${bars(oses.map(o => ({ k: sourceName(o.k), n: o.n })))}</div>
     <div class="card"><h2>Veil versions</h2>${bars(versions)}</div>
   </section>
   <section class="card"><div class="head"><h2>TV models</h2><input id="find" placeholder="Filter models" autocomplete="off"></div>
@@ -290,12 +314,12 @@ async function dashboard(env) {
     <div class="scroll"><table id="models"><thead><tr><th>Model</th><th class="num">Worked</th><th class="num">Failed</th><th class="num">Stopped</th><th>Android</th><th class="num" title="Installs where Google's launcher opens first">Home via Google</th><th>Status</th><th>Last report</th><th></th></tr></thead>
     <tbody>${modelRows || `<tr><td colspan="9" class="empty">No reports yet</td></tr>`}</tbody></table></div></section>
   <section class="card"><h2>Problems</h2>
-    <div class="scroll"><table><thead><tr><th>When</th><th>TV</th><th>Result</th><th>Stopped at</th><th>Code</th><th>Kind</th></tr></thead>
+    <div class="scroll"><table><thead><tr><th>When</th><th>TV</th><th>Installed from</th><th>Result</th><th>Stopped at · code</th><th></th></tr></thead>
     <tbody>${problemRows || `<tr><td colspan="6" class="empty">No problems reported. Nice.</td></tr>`}</tbody></table></div></section>
   <section class="card"><h2>Latest reports</h2>
-    <div class="scroll"><table><thead><tr><th>When</th><th>TV</th><th>Result</th><th>Kind</th><th>Details</th></tr></thead>
-    <tbody>${recentRows || `<tr><td colspan="5" class="empty">No reports yet</td></tr>`}</tbody></table></div></section>
-  <footer class="dim">Reports are anonymous: TV brand, model and codename, Android and Veil version, Windows/macOS/Linux, the result, and a random per-TV number. No IP addresses are stored. Kept ${KEEP_DAYS} days.</footer>`;
+    <div class="scroll"><table><thead><tr><th>When</th><th>TV</th><th>Installed from</th><th>Result</th><th>Details</th><th></th></tr></thead>
+    <tbody>${recentRows || `<tr><td colspan="6" class="empty">No reports yet</td></tr>`}</tbody></table></div></section>
+  <footer class="dim">Reports are anonymous: TV brand, model and codename, Android and Veil version, which installer (Windows, macOS, Linux or the Android phone app), the result, and a random per-TV number. No IP addresses are stored. Kept ${KEEP_DAYS} days.</footer>`;
 
   return new Response(page(body), {
     headers: {
@@ -392,6 +416,10 @@ td small { display: block; color: var(--muted); font-size: .78rem; }
 code { font: .82rem ui-monospace, "Cascadia Code", Menlo, monospace; color: #C9D1DD; }
 button { background: var(--raise2); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 5px 14px; font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; }
 button:hover { border-color: rgba(217,255,107,.5); color: var(--acc); }
+button.del { padding: 4px 11px; font-size: .76rem; margin: 2px 4px 2px 0; white-space: nowrap; }
+button.del:hover { border-color: rgba(255,122,122,.6); color: #ff9a9a; }
+td.acts { text-align: right; }
+.pill.src { background: rgba(94,230,200,.10); color: #8ff0db; }
 .empty { color: var(--muted); text-align: center; padding: 26px; }
 footer { margin-top: 22px; font-size: .82rem; max-width: 760px; }
 </style></head><body>${body}
@@ -408,12 +436,35 @@ document.querySelectorAll('button[data-key]').forEach(function (b) {
       .then(function (r) { if (r.ok) location.reload(); else { b.disabled = false; alert('Could not change it (' + r.status + ')'); } });
   });
 });
+document.querySelectorAll('button.del').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var all = !!b.dataset.tv;
+    if (!confirm(all ? 'Delete all ' + b.dataset.n + ' reports from this TV? This cannot be undone.' : 'Delete this report? This cannot be undone.')) return;
+    b.disabled = true;
+    fetch('/delete', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Veil-Dashboard': '1' },
+      body: JSON.stringify(all ? { tv: b.dataset.tv } : { rid: Number(b.dataset.rid) }) })
+      .then(function (r) { if (r.ok) location.reload(); else { b.disabled = false; alert('Could not delete it (' + r.status + ')'); } });
+  });
+});
 </script></body></html>`;
 }
 
 // ---- Helpers ------------------------------------------------------------------------------------
 
-function osName(k) { return { windows: "Windows", macos: "macOS", linux: "Linux" }[k] || k; }
+function osName(k) { return { windows: "Windows", macos: "macOS", linux: "Linux", android: "Android phone" }[k] || k; }
+function sourceName(k) { return { windows: "Windows PC", macos: "Mac", linux: "Linux PC", android: "Android phone app" }[k] || k; }
+function errorName(k) {
+  if (!k) return "";
+  const known = {
+    "said-no": "said no at a question", checksum: "download was damaged", "no-release": "no Veil release found",
+    "install-failed": "Android refused the install", failed: "installer stopped with an error", unexpected: "installer crashed",
+    INSTALL_FAILED_INSUFFICIENT_STORAGE: "TV is out of storage", INSTALL_FAILED_UPDATE_INCOMPATIBLE: "a differently signed Veil is installed",
+    INSTALL_FAILED_VERSION_DOWNGRADE: "TV has a newer Veil", INSTALL_FAILED_OLDER_SDK: "TV's Android is too old",
+    INSTALL_FAILED_USER_RESTRICTED: "TV blocks installs over USB/ADB", INSTALL_FAILED_VERIFICATION_FAILURE: "TV's app verification refused it",
+    INSTALL_FAILED_ABORTED: "install was cancelled on the TV",
+  };
+  return known[k] ? `(${known[k]})` : "";
+}
 function stageName(k) {
   return { download: "Downloading Veil", backup: "Saving TV settings", install: "Installing", setup: "Setting up", done: "Finished" }[k] || k;
 }

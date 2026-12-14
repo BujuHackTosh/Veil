@@ -59,7 +59,7 @@ jobs:
           test ! -e keys.properties
           echo "$VEIL_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/veil.p12"
           export VEIL_KEYSTORE="$RUNNER_TEMP/veil.p12"
-          bash ./gradlew assembleRelease -PveilRelease=true -PveilVersion="$V" --no-daemon --console=plain
+          bash ./gradlew :app:assembleRelease -PveilRelease=true -PveilVersion="$V" --no-daemon --console=plain
           rm -f "$RUNNER_TEMP/veil.p12"
           mkdir -p ../dist
           cp app/build/outputs/apk/release/app-release.apk "../dist/veil-$V.apk"

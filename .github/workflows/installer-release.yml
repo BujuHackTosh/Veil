@@ -1,0 +1,79 @@
+# Builds Veil Installer, the Android phone app that installs Veil on a TV over Wi-Fi (source/installer),
+# signs it with Veil's release key and publishes it as the GitHub Release tagged "installer", replacing the
+# previous one. Its download link never changes:
+#   https://github.com/trbrnt/Veil/releases/download/installer/veil-installer.apk
+# Veil, install.ps1, install.sh and the phone app itself only look at releases tagged like v3.1.0, so this
+# release is never mistaken for a Veil update. Run it from the Actions tab: "Phone installer" → "Run workflow".
+name: Phone installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Installer version, like 1.0.0 (must be higher than the last one)"
+        required: true
+      notes:
+        description: "What's new, in a sentence"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Check the version
+        env:
+          V: ${{ inputs.version }}
+        run: '[[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Version must look like 1.0.0"; exit 1; }'
+
+      - name: Android SDK packages
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+
+      - name: Tests (TV names match the other installers; the TV test is skipped here)
+        working-directory: source
+        run: bash ./gradlew :installer:testDebugUnitTest --no-daemon --console=plain
+
+      - name: Build and sign
+        working-directory: source
+        env:
+          VEIL_KEYSTORE_B64: ${{ secrets.VEIL_KEYSTORE_B64 }}
+          VEIL_KEYSTORE_PASSWORD: ${{ secrets.VEIL_KEYSTORE_PASSWORD }}
+          VEIL_KEY_ALIAS: ${{ secrets.VEIL_KEY_ALIAS }}
+          V: ${{ inputs.version }}
+        run: |
+          test ! -e keys.properties
+          echo "$VEIL_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/veil.p12"
+          export VEIL_KEYSTORE="$RUNNER_TEMP/veil.p12"
+          bash ./gradlew :installer:assembleRelease -PveilRelease=true -PveilVersion="$V" --no-daemon --console=plain
+          rm -f "$RUNNER_TEMP/veil.p12"
+          mkdir -p ../dist
+          cp installer/build/outputs/apk/release/installer-release.apk ../dist/veil-installer.apk
+          cd ../dist && sha256sum veil-installer.apk > veil-installer.apk.sha256
+
+      - name: Publish (replaces the previous installer release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ inputs.version }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          {
+            echo "${NOTES:-Veil Installer $V}"
+            echo
+            echo "The Android phone app that installs Veil on your TV over Wi-Fi: no computer needed."
+            echo "Open this page on an Android phone on the same Wi-Fi as the TV and install **veil-installer.apk**."
+            echo "Step by step: https://trbrnt.github.io/Veil/#install"
+            echo
+            echo "SHA-256 of veil-installer.apk: \`$(cut -d' ' -f1 dist/veil-installer.apk.sha256)\`"
+          } > notes.md
+          gh release delete installer --cleanup-tag --yes 2>/dev/null || true
+          gh release create installer dist/veil-installer.apk dist/veil-installer.apk.sha256 \
+            --title "Veil Installer $V (Android phone app)" --notes-file notes.md --target "$GITHUB_SHA" --latest=false

@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS reports (
   android      TEXT    NOT NULL,
   sdk          INTEGER NOT NULL,
   veil         TEXT    NOT NULL,
-  os           TEXT    NOT NULL,          -- windows | macos | linux
+  os           TEXT    NOT NULL,          -- windows | macos | linux | android (the phone app)
   kind         TEXT    NOT NULL,          -- install | update
   result       TEXT    NOT NULL,          -- ok | failed | stopped
   stage        TEXT    NOT NULL,          -- where it ended: download | backup | install | setup | done

@@ -28,7 +28,21 @@ Big artwork, what you're watching, your apps. No ads, no "recommended for you", 
 
 **1. On the TV,** turn on **Developer options** (Settings › System › About, click *Build* 7 times), then **Wireless debugging** (or USB / Network debugging).
 
-**2. On a computer on the same Wi-Fi,** run one command:
+**2. On an Android phone on the same Wi-Fi,** install the **Veil Installer** app and open it:
+
+<p><a href="https://github.com/trbrnt/Veil/releases/download/installer/veil-installer.apk"><b>⬇ Download Veil Installer (APK)</b></a></p>
+
+It finds the TV by itself; you type the pairing code the TV shows. Your phone may ask you to allow installing apps from your browser first.
+
+**3. Set up Veil, right in the app.** Pick your tracker, ad blocking, weather and theme. About two minutes.
+
+That's it. The installer pairs with the TV, saves the TV's settings so everything can be undone, and installs the latest [release](https://github.com/trbrnt/Veil/releases) with its checksum verified. No USB, no keys, no building. From then on Veil **updates itself** from the Veil menu.
+
+<details>
+<summary><b>No Android phone? Install from a computer instead</b></summary>
+<br>
+
+On a computer on the same Wi-Fi, run one command, then finish on any phone by scanning the code on the TV:
 
 ```powershell
 # Windows (PowerShell)
@@ -40,11 +54,11 @@ irm https://trbrnt.github.io/Veil/install.ps1 | iex
 curl -fsSL https://trbrnt.github.io/Veil/install.sh | bash
 ```
 
-**3. Finish on your phone.** Scan the code on the TV to pick your tracker, ad blocking, weather and theme.
+The installer scripts are open source on the [`gh-pages`](https://github.com/trbrnt/Veil/tree/gh-pages) branch.
 
-That's it. The installer pairs with the TV using the code it shows, saves the TV's settings so everything can be undone, and installs the latest [release](https://github.com/trbrnt/Veil/releases) with its checksum verified. No USB, no keys, no building. From then on Veil **updates itself** from the Veil menu.
+</details>
 
-**To remove Veil,** run the same command and choose **Remove Veil**. It puts back the TV's own home screen, screensaver and settings. The installer scripts are open source on the [`gh-pages`](https://github.com/trbrnt/Veil/tree/gh-pages) branch.
+**To remove Veil,** open the app (or run the command) again and choose **Remove Veil**. It puts back the TV's own home screen, screensaver and settings. The phone app's source is in [`source/installer`](source/installer).
 
 ### Tested TVs
 
@@ -107,7 +121,7 @@ That's it. The installer pairs with the TV using the code it shows, saves the TV
 - **Your tracker login stays on the TV**, in Veil's private storage, excluded from Android backups.
 - **Ad blocking is off until you turn it on.** It uses Android's built-in Private DNS, so it covers every app.
 - **Nothing on the TV's system is removed.** Google's own home screen stays installed.
-- **Install reports are opt-in and anonymous.** The installer asks before sending one; Veil itself never does.
+- **Install reports are opt-in and anonymous.** The installer (app or script) asks before sending one; Veil itself never does.
 
 <details>
 <summary><b>What Veil talks to, and why</b></summary>
@@ -134,9 +148,9 @@ After connecting to your TV, the installer asks whether to send one anonymous re
 | Sent | Never sent |
 |---|---|
 | TV brand, model and codename (like *Philips 65PUS8505/12*) | Your name, accounts, Wi-Fi or IP address (not stored) |
-| Android and Veil version, Windows/macOS/Linux | Apps, what you watch, anything from Veil's settings |
+| Android and Veil version, which installer (Windows, macOS, Linux or the phone app) | Apps, what you watch, anything from Veil's settings |
 | Whether it worked, or the step and short error code where it stopped | The error message itself, or anything you typed |
-| A random number made up on your computer, so a TV is counted once | Anything that identifies your TV (serial number, Android ID, name) |
+| A random number made up on your computer or phone, so a TV is counted once | Anything that identifies your TV (serial number, Android ID, name) |
 
 Reports are kept for 400 days. The code that receives them is in [`reports/`](reports), and the public list of working TVs is [`tvs.json`](https://github.com/trbrnt/Veil/blob/data/tvs.json) on the `data` branch.
 
@@ -201,6 +215,7 @@ A build from source is signed with your own key, so it can't take official updat
 - Watch progress from [Trakt](https://trakt.tv), [Simkl](https://simkl.com), [MDBList](https://mdblist.com) or [WeTrakr](https://wetrakr.com). *Veil uses Trakt but is not endorsed or certified by Trakt.* The four services' icons are shown on the Connect screen only to identify them.
 - Lyrics from [LRCLIB](https://lrclib.net), weather from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
 - Ambient photos from [Wallhaven](https://wallhaven.cc), shown straight from its servers and never stored in this repo. They belong to their photographers; Veil keeps only real photos (checked by their tags) from the SFW, General category.
+- The phone installer talks to the TV with [libadb-android](https://github.com/MuntashirAkon/libadb-android) (GPL-3.0-or-later or Apache-2.0), [Conscrypt](https://github.com/google/conscrypt) (Apache-2.0) and [Bouncy Castle](https://www.bouncycastle.org) (MIT-style license).
 - [Manrope](https://github.com/sharanda/manrope) font, SIL Open Font License 1.1 ([`licenses/OFL-Manrope.txt`](licenses/OFL-Manrope.txt)).
 - Google TV and Android TV are trademarks of Google LLC. NextDNS, Trakt, Simkl, MDBList, WeTrakr, TMDB, Wallhaven, Spotify, Nuvio and Stremio are trademarks of their owners. Veil isn't affiliated with any of them.
 

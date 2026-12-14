@@ -16,7 +16,7 @@ that receives those reports. It runs on Cloudflare's free plan.
 TV brand, manufacturer, model and codename; Android version and API level; Veil version; `windows`, `macos` or
 `linux`; `install` or `update`; `ok`, `failed` or `stopped`; the step where it stopped and a short code (like
 `INSTALL_FAILED_OLDER_SDK`); whether Veil started and whether the Home button opens it directly; and a random
-number the installer made up for that TV on that computer, so the same TV is counted once.
+number the installer made up for that TV on that computer or phone, so the same TV is counted once.
 
 No names, accounts, IP addresses, Android IDs, serial numbers or anything from Veil's settings. Reports are
 deleted after 400 days.
