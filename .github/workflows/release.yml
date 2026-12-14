@@ -1,6 +1,7 @@
 # Builds an official Veil release from the source in this repo, signs it with Veil's release key
 # (repository secrets) and publishes it as a GitHub Release. Veil installs from this workflow's releases
-# update themselves from here. Run it from the Actions tab: "Release" → "Run workflow".
+# update themselves from here: every published release is offered to every TV as an update (a draft only
+# once it's published). Run it from the Actions tab: "Release" → "Run workflow".
 #
 # Official builds never read keys.properties (-PveilRelease=true): they contain only Veil's shared, public
 # app IDs. Everything personal is set on each TV with the phone setup page.
@@ -19,10 +20,6 @@ on:
         description: "Draft (not offered as an update until published)"
         type: boolean
         default: true
-      prerelease:
-        description: "Pre-release, for testers (public, but never offered as an update)"
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -44,6 +41,13 @@ jobs:
         run: |
           [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Version must look like 3.0.0"; exit 1; }
           if git ls-remote --tags origin "refs/tags/v$V" | grep -q .; then echo "::error::v$V already exists"; exit 1; fi
+          # TVs only take a release whose version is higher than theirs (major*10000 + minor*100 + patch).
+          code() { IFS=. read -r a b c <<< "$1"; echo $((a * 10000 + b * 100 + c)); }
+          last=$(git ls-remote --tags origin 'refs/tags/v*' | sed 's#.*refs/tags/v##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' \
+            | while read -r t; do echo "$(code "$t") $t"; done | sort -n | tail -1 | cut -d' ' -f2)
+          if [ -n "$last" ] && [ "$(code "$V")" -le "$(code "$last")" ]; then
+            echo "::error::$V isn't higher than the latest release, v$last"; exit 1
+          fi
 
       - name: Android SDK packages
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null
@@ -71,7 +75,6 @@ jobs:
           V: ${{ inputs.version }}
           NOTES: ${{ inputs.notes }}
           DRAFT: ${{ inputs.draft }}
-          PRERELEASE: ${{ inputs.prerelease }}
         run: |
           {
             echo "${NOTES:-Veil $V}"
@@ -82,6 +85,5 @@ jobs:
           } > notes.md
           flags=()
           [ "$DRAFT" = "true" ] && flags+=(--draft)
-          [ "$PRERELEASE" = "true" ] && flags+=(--prerelease)
           gh release create "v$V" "dist/veil-$V.apk" "dist/veil-$V.apk.sha256" \
             --title "Veil $V" --notes-file notes.md --target "$GITHUB_SHA" "${flags[@]}"

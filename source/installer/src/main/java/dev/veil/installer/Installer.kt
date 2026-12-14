@@ -74,7 +74,7 @@ class Installer(private val context: Context) {
     }
     private fun done(text: String, kind: StepKind = StepKind.DONE) = set { it.copy(steps = it.steps + Step(text, kind), busy = null, progress = null) }
     private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
-    private suspend fun sh(cmd: String, limitSeconds: Long = 20) = io { adb.sh(cmd, limitSeconds) }
+    private suspend fun sh(cmd: String, limitSeconds: Long = 20, quiet: Boolean = false) = io { adb.sh(cmd, limitSeconds, quiet) }
 
     private suspend fun ask(text: String, yes: String = "Yes", no: String = "No", defaultYes: Boolean = true): Boolean {
         val q = Question(text, yes, no, defaultYes, CompletableDeferred())
@@ -139,8 +139,11 @@ class Installer(private val context: Context) {
         job?.cancel()
         handedOver.set(false)
         job = scope.launch {
+            // The TV showing a pairing code (null: none found in time).
+            val showing = CompletableDeferred<Found?>()
             launch {
                 val found = withTimeoutOrNull(20_000) { Discovery.find(context, Discovery.PAIRING).first() }
+                showing.complete(found)
                 if (found == null) set { it.copy(busy = null, note = "Couldn't find the TV. Is this phone on the same Wi-Fi? You can also type the address shown under the pairing code.") }
                 else set { it.copy(busy = null, pairWith = found) }
             }
@@ -151,7 +154,16 @@ class Installer(private val context: Context) {
                 val ok = runCatching { io { adb.connectTo(known.host, known.port) } }
                     .onFailure { Trace.error("  connect (paired before) failed", it) }.getOrDefault(false)
                 Trace.add("  connect (paired before) = $ok, screen ${ui.value.screen}")
-                if (ok && ui.value.screen == Screen.PAIR) onConnected()
+                if (!ok) return@known
+                // With two TVs at home, the one paired before may not be the one the person is setting up: the
+                // TV showing the pairing code decides. (Its code shows up within seconds; none at all means the
+                // person went straight here with the TV paired before.)
+                val shown = withTimeoutOrNull(6_000) { showing.await() }
+                if (shown != null && shown.host != known.host) {
+                    Trace.add("  ${known.address} was paired before, but the TV showing the code is ${shown.host}: using that one")
+                    return@known
+                }
+                if (ui.value.screen == Screen.PAIR) onConnected()
             }
         }
     }
@@ -232,9 +244,10 @@ class Installer(private val context: Context) {
             val android = Regex("""^\d{1,2}(\.\d{1,2}){0,2}""").find(rel)?.value ?: "0"
             val sdk = p("ro.build.version.sdk").toIntOrNull() ?: 0
             val pretty = Names.pretty(brand, manufacturer, model, device)
-            val nm = adb.sh("settings get global device_name").takeIf { it.isNotBlank() && it != "null" && it != pretty }
+            // The TV's own name ("Sam's TV") and its ID stay out of the shared log.
+            val nm = adb.sh("settings get global device_name", quiet = true).takeIf { it.isNotBlank() && it != "null" && it != pretty }
             val size = Regex("""(\d+)x(\d+)""").find(adb.sh("wm size"))?.let { "${it.groupValues[1]}×${it.groupValues[2]}" } ?: ""
-            TvInfo(brand, manufacturer, model, device, android, sdk, adb.sh("settings get secure android_id"),
+            TvInfo(brand, manufacturer, model, device, android, sdk, adb.sh("settings get secure android_id", quiet = true),
                 nm ?: pretty, if (nm != null) pretty else "", size)
         }
         if (tv.sdk in 1..27) { set { it.copy(screen = Screen.FAILED, failure = "Veil needs Android 9 or newer; this TV has Android ${tv.android}.", tv = tv) }; return }
@@ -395,9 +408,40 @@ class Installer(private val context: Context) {
         .lines().map { it.trim() }
         .firstOrNull { Regex("""^[\w.]+/[\w.$]+$""").matches(it) && pkg !in it && !Regex("(?i)setup|recovery|fallback").containsMatchIn(it) }
 
+    /**
+     * A copy of the backup also lives on the TV, in a folder only ADB can reach that stays when Veil is removed,
+     * so Remove can restore the TV from any phone or computer, not only the one that installed Veil. The same
+     * file and format as install.ps1 and install.sh.
+     */
+    private val TV_BACKUP = "/data/local/tmp/veil-backup.txt"
+
+    /** Ad blocking that Veil itself turned on (AdGuard DNS, or a NextDNS profile). */
+    private val VEIL_DNS = Regex("""dns\.adguard-dns\.com|[A-Za-z0-9]+\.dns\.nextdns\.io""")
+
+    private fun parseBackup(text: String): Map<String, String>? = text.lines()
+        .mapNotNull { l -> l.indexOf('=').takeIf { it > 0 }?.let { l.substring(0, it) to l.substring(it + 1) } }.toMap()
+        .takeIf { "private_dns_mode" in it }
+
+    private suspend fun readTvBackup(): String? = sh("cat $TV_BACKUP 2>/dev/null", quiet = true).takeIf { parseBackup(it) != null }
+
+    private suspend fun saveOnTv(text: String) {
+        val lines = text.lines().filter { it.isNotBlank() }.joinToString(" ") { quote(it) }
+        sh("printf '%s\\n' $lines > $TV_BACKUP", quiet = true)
+    }
+
+    /** One argument for the TV's shell, exactly as written (spaces, $ and quotes included). */
+    private fun quote(s: String) = "'" + s.replace("'", "'\\''") + "'"
+
     private suspend fun backup(tv: TvInfo) {
         val f = backupFile(tv)
-        if (f.exists()) { done("The TV's original settings are saved (from an earlier run)"); return }
+        if (f.exists()) {
+            if (readTvBackup() == null) saveOnTv(f.readText()) // saved before the TV kept its own copy
+            done("The TV's original settings are saved (from an earlier run)"); return
+        }
+        readTvBackup()?.let {
+            f.writeText(it)
+            done("The TV's original settings are saved (on the TV, from an earlier install)"); return
+        }
         set { it.copy(busy = "Saving the TV's settings") }
         var homeRole = if (tv.sdk >= 29) sh("cmd role get-role-holders --user 0 android.app.role.HOME") else ""
         var resolved = sh("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").lines().lastOrNull()?.trim() ?: ""
@@ -416,20 +460,23 @@ class Installer(private val context: Context) {
         if (sh("pm list packages $pkg").contains("package:") && dnsMode == "hostname" && Regex("adguard-dns|nextdns").containsMatchIn(dnsHost)) {
             dnsMode = "opportunistic"; dnsHost = "null" // Veil's own ad blocking was on
         }
-        f.writeText(listOf(
+        val text = listOf(
             "model=${sh("getprop ro.product.model")}", "home_role=$homeRole", "home_activity=$resolved",
             "screensaver_components=$saver", "enabled_accessibility_services=$a11yList", "accessibility_enabled=$a11yOn",
             "private_dns_mode=$dnsMode", "private_dns_specifier=$dnsHost",
-        ).joinToString("\n"))
+        ).joinToString("\n")
+        f.writeText(text)
+        saveOnTv(text)
         done("Saved the TV's current settings, so everything can be undone")
     }
 
-    private fun readBackup(tv: TvInfo): Map<String, String>? = backupFile(tv).takeIf { it.exists() }?.readLines()
-        ?.mapNotNull { l -> l.indexOf('=').takeIf { it > 0 }?.let { l.substring(0, it) to l.substring(it + 1) } }?.toMap()
+    /** This phone's backup of the TV, else the copy on the TV itself. */
+    private suspend fun readBackup(tv: TvInfo): Map<String, String>? =
+        backupFile(tv).takeIf { it.exists() }?.readText()?.let { parseBackup(it) } ?: readTvBackup()?.let { parseBackup(it) }
 
     private suspend fun exportSettings(tv: TvInfo): File? {
         if ("result=1" !in sh("am broadcast -f 0x20 -n $pkg/.SettingsTransfer -a $pkg.EXPORT_SETTINGS", 45)) return null
-        val json = sh("cat /sdcard/Android/data/$pkg/files/veil-settings.json")
+        val json = sh("cat /sdcard/Android/data/$pkg/files/veil-settings.json", quiet = true)
         sh("rm /sdcard/Android/data/$pkg/files/veil-settings.json")
         if ("veilSettings" !in json) return null
         return File(context.filesDir, "veil-settings-${tv.id.filter { it.isLetterOrDigit() }}.json").apply { writeText(json) }
@@ -437,14 +484,14 @@ class Installer(private val context: Context) {
 
     private suspend fun importSettings(file: File): Boolean {
         val b64 = Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
-        return "result=1" in sh("am broadcast -f 0x20 -n $pkg/.SettingsTransfer -a $pkg.IMPORT_SETTINGS --es b64 $b64", 45)
+        return "result=1" in sh("am broadcast -f 0x20 -n $pkg/.SettingsTransfer -a $pkg.IMPORT_SETTINGS --es b64 $b64", 45, quiet = true)
     }
 
     // ---- Remove (install.ps1: Remove-Veil) ----
 
     private suspend fun remove(tv: TvInfo) {
         val bk = readBackup(tv)
-        if (bk == null) done("No saved settings for this TV on this phone; Android will use its defaults.", StepKind.WARN)
+        if (bk == null) done("No saved settings for this TV. Veil's own changes are undone; the rest stays as it is.", StepKind.WARN)
         if (!ask("Remove Veil and restore the TV's original settings?", defaultYes = false)) fail("Stopped. Nothing was changed.")
         set { it.copy(busy = "Restoring the TV") }
         if (bk != null) {
@@ -456,6 +503,14 @@ class Installer(private val context: Context) {
                 val v = bk[k]
                 if (!v.isNullOrBlank() && v != "null") sh("settings put global $k $v") else sh("settings delete global $k")
             }
+        } else {
+            // Nothing saved anywhere: undo what is clearly Veil's (its ad blocking, its screensaver), so the TV
+            // isn't left filtering through Veil's DNS with no Veil to switch it off.
+            if (sh("settings get global private_dns_mode") == "hostname" && VEIL_DNS.matches(sh("settings get global private_dns_specifier"))) {
+                sh("settings put global private_dns_mode opportunistic")
+                sh("settings delete global private_dns_specifier")
+            }
+            if (pkg in sh("settings get secure screensaver_components")) sh("settings delete secure screensaver_components")
         }
         val left = sh("settings get secure enabled_accessibility_services").split(":").filter { it.isNotBlank() && it != "null" && it != a11y }.joinToString(":")
         if (left.isNotEmpty()) sh("settings put secure enabled_accessibility_services $left")

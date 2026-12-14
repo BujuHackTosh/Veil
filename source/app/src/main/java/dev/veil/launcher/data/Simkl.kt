@@ -34,17 +34,13 @@ class Simkl(context: Context) : Tracker {
             "&app-name=veil&app-version=" + DeviceAuth.enc(BuildConfig.VERSION_NAME)
     }
 
-    private fun headers() = mapOf(
-        "Authorization" to "Bearer ${auth.accessToken}",
+    private fun headers(token: String) = mapOf(
+        "Authorization" to "Bearer $token",
         "simkl-api-key" to clientId,
     )
 
-    private fun call(method: String, path: String, body: JSONObject? = null): Pair<Int, String> {
-        auth.refreshIfNeeded()
-        var r = Http.call(method, url(path), headers(), body?.toString())
-        if (r.first == 401 && auth.refreshIfNeeded(force = true)) r = Http.call(method, url(path), headers(), body?.toString())
-        return r
-    }
+    private fun call(method: String, path: String, body: JSONObject? = null): Pair<Int, String> =
+        auth.call { token -> Http.call(method, url(path), headers(token), body?.toString()) }
 
     private fun get(path: String): String {
         val (code, text) = call("GET", path)

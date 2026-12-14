@@ -32,7 +32,10 @@ object UpdateCheck {
         return if (v.size == 3) v[0] * 10_000 + v[1] * 100 + v[2] else null
     }
 
-    /** The highest-versioned published release, betas (pre-releases) included; drafts are never listed. */
+    /**
+     * The highest-versioned published release (pre-releases count too: Veil's first releases were marked that
+     * way); drafts are never listed.
+     */
     private fun latestRelease(): Update? {
         val (code, text) = runCatching {
             Http.call("GET", "https://api.github.com/repos/$REPO/releases?per_page=20", mapOf("Accept" to "application/vnd.github+json"))

@@ -262,7 +262,8 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
     fun turnDnsOn() = changeDns(DnsAction.ON)
     fun turnDnsOff() = changeDns(DnsAction.OFF)
 
-    private enum class DnsAction { ON, OFF, PAUSE }
+    /** RESUME: a pause ran out. Unlike ON, a failure keeps the pause, so it's tried again a minute later. */
+    private enum class DnsAction { ON, OFF, PAUSE, RESUME }
 
     private fun changeDns(action: DnsAction, minutes: Int = 0) {
         if (dnsBusy || !dns.canControl) return
@@ -278,6 +279,12 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
                         val ok = withContext(Dispatchers.IO) { dns.turnOnSafely() }
                         if (!ok) { dev.veil.launcher.ui.Sfx.error(); flash("Ad blocking failed, turned off") }
                         else { dev.veil.launcher.ui.Sfx.on(); lastStats = 0; refreshExtras() }
+                    }
+                    DnsAction.RESUME -> {
+                        if (withContext(Dispatchers.IO) { dns.turnOnSafely() }) {
+                            withContext(Dispatchers.IO) { dns.clearPause() }
+                            lastStats = 0; refreshExtras()
+                        }
                     }
                 }
             } catch (e: Exception) {
@@ -425,8 +432,9 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         dnsResumeAt = dns.resumeAt
         val now = System.currentTimeMillis()
         minuteTick = now
-        // A pause that ended while the alarm was delayed: resume now.
-        if (dnsResumeAt in 1..now && !dnsOn && !dnsBusy) turnDnsOn()
+        // A pause that ran out but couldn't resume yet (alarm delayed, or the TV was offline): try now, once
+        // the network is up. Waking from standby, Wi-Fi often needs a few seconds; until then, wait.
+        if (dnsResumeAt in 1..now && !dnsOn && !dnsBusy && dns.networkReady) changeDns(DnsAction.RESUME)
         if (weatherSource.enabled && now - lastWeather > 30 * 60_000) {
             lastWeather = now
             scope.launch { withContext(Dispatchers.IO) { weatherSource.current() }?.let { weather = it; VeilCache.weather = it } }

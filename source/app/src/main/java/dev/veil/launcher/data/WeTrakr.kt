@@ -25,14 +25,14 @@ class WeTrakr(context: Context) : Tracker {
     override val isConnected get() = prefs.getString("access", null) != null
     override fun disconnect() { prefs.edit().clear().apply(); sync.clear() }
 
-    private fun headers(token: Boolean) = buildMap {
+    /** [token]: the access token to send, or null for the sign-in calls that don't take one. */
+    private fun headers(token: String?) = buildMap {
         put("wetrakr-api-key", clientId)
         put("wetrakr-api-version", "1")
-        if (token) put("Authorization", "Bearer ${prefs.getString("access", "")}")
+        if (token != null) put("Authorization", "Bearer $token")
     }
 
-    private fun post(path: String, body: JSONObject, token: Boolean = false) =
-        Http.call("POST", API + path, headers(token), body.toString())
+    private fun post(path: String, body: JSONObject) = Http.call("POST", API + path, headers(null), body.toString())
 
     // ---- Sign-in ----
 
@@ -75,24 +75,32 @@ class WeTrakr(context: Context) : Tracker {
             .apply()
     }
 
-    /** Access tokens last 7 days, refresh tokens 180 (rotated on every refresh). */
-    @Synchronized
-    private fun refreshIfNeeded(force: Boolean = false): Boolean {
-        if (!force && System.currentTimeMillis() < prefs.getLong("expires", 0) - 10 * 60_000) return true
-        val refresh = prefs.getString("refresh", null) ?: return !force
+    private fun token() = prefs.getString("access", "").orEmpty()
+
+    /**
+     * Access tokens last 7 days, refresh tokens 180 (rotated on every refresh, so each works once). Refreshes
+     * take turns app-wide ([LOCK]: Home and the screensaver each have a WeTrakr object), and one that another
+     * call already did is used instead of refreshing again. [stale]: the token WeTrakr just refused.
+     */
+    private fun refreshIfNeeded(stale: String? = null): Boolean = synchronized(LOCK) {
+        val access = prefs.getString("access", null)
+        if (stale == null && System.currentTimeMillis() < prefs.getLong("expires", 0) - 10 * 60_000) return true
+        if (stale != null && access != stale) return access != null // refreshed in the meantime
+        val refresh = prefs.getString("refresh", null) ?: return stale == null
         val (code, text) = runCatching {
             post("/oauth/token/refresh", JSONObject().put("refresh_token", refresh))
         }.getOrNull() ?: return false
         if (code == 200) { saveTokens(JSONObject(text)); return true }
-        if (code == 401) prefs.edit().clear().apply() // will never work again: sign in again
+        // Will never work again: sign in again (unless the token changed meanwhile, i.e. it wasn't the last one).
+        if (code == 401 && prefs.getString("refresh", null) == refresh) prefs.edit().clear().apply()
         return false
     }
 
     private fun call(method: String, path: String, body: JSONObject? = null): Pair<Int, String> {
         refreshIfNeeded()
-        var r = Http.call(method, API + path, headers(true), body?.toString())
-        if (r.first == 401 && refreshIfNeeded(force = true)) r = Http.call(method, API + path, headers(true), body?.toString())
-        return r
+        val used = token()
+        val r = Http.call(method, API + path, headers(used), body?.toString())
+        return if (r.first == 401 && refreshIfNeeded(stale = used)) Http.call(method, API + path, headers(token()), body?.toString()) else r
     }
 
     private fun get(path: String): String {
@@ -259,6 +267,8 @@ class WeTrakr(context: Context) : Tracker {
 
     companion object {
         const val API = "https://api.wetrakr.com"
+        /** Token refreshes take turns across every WeTrakr object in the app. */
+        private val LOCK = Any()
         /**
          * Next episodes that haven't aired yet are kept and shown once they air. Not yet confirmed that WeTrakr
          * sends them (it may only send aired ones), so new airings are also picked up every 6 hours.

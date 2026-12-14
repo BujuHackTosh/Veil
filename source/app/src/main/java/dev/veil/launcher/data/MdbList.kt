@@ -26,14 +26,8 @@ class MdbList(context: Context) : Tracker {
     override fun pollDeviceToken(dc: DeviceCode) = auth.pollDeviceToken(dc)
     override fun disconnect() { auth.disconnect(); sync.clear() }
 
-    private fun headers() = mapOf("Authorization" to "Bearer ${auth.accessToken}")
-
-    private fun call(method: String, path: String, body: JSONObject? = null): Pair<Int, String> {
-        auth.refreshIfNeeded()
-        var r = Http.call(method, API + path, headers(), body?.toString())
-        if (r.first == 401 && auth.refreshIfNeeded(force = true)) r = Http.call(method, API + path, headers(), body?.toString())
-        return r
-    }
+    private fun call(method: String, path: String, body: JSONObject? = null): Pair<Int, String> =
+        auth.call { token -> Http.call(method, API + path, mapOf("Authorization" to "Bearer $token"), body?.toString()) }
 
     private fun get(path: String): String {
         val (code, text) = call("GET", path)

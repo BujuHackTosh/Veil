@@ -102,16 +102,19 @@ class Adb(dir: File, api: Int) : AbsAdbConnectionManager() {
      * Runs a shell command on the TV and returns everything it printed (carriage returns removed).
      * The command ends by printing [END], and reading stops there: the library sometimes misses the end
      * of a stream and would wait forever (it waits again after a "close" that came with data still queued).
+     * [quiet]: the answer (and anything after the start of the command) isn't written to the log: the TV's
+     * ID or name, saved settings.
      */
-    fun sh(cmd: String, limitSeconds: Long = 20): String = retrying {
+    fun sh(cmd: String, limitSeconds: Long = 20, quiet: Boolean = false): String = retrying {
         val start = System.currentTimeMillis()
-        Trace.add("sh> ${cmd.take(160)}")
+        Trace.add("sh> ${if (quiet && cmd.length > 40) cmd.take(40) + "… (rest not logged)" else cmd.take(160)}")
         val stream = openStream("shell:$cmd; echo $END")
         Trace.add("   stream open (${System.currentTimeMillis() - start} ms)")
         val (raw, timedOut) = readUntil(stream, limitSeconds) { END in it }
         val text = raw.replace("\r", "").substringBefore(END).trim()
-        Trace.add("   ${if (timedOut) "TIMED OUT" else "done"} in ${System.currentTimeMillis() - start} ms: ${text.take(200).replace("\n", " | ")}")
-        if (timedOut) throw CommandTimeout("The TV didn't answer within $limitSeconds s ($cmd)")
+        val shown = if (quiet) "(${text.length} characters, not logged)" else text.take(200).replace("\n", " | ")
+        Trace.add("   ${if (timedOut) "TIMED OUT" else "done"} in ${System.currentTimeMillis() - start} ms: $shown")
+        if (timedOut) throw CommandTimeout("The TV didn't answer within $limitSeconds s (${if (quiet) cmd.take(40) + "…" else cmd})")
         text
     }
 

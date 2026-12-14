@@ -24,7 +24,7 @@ Big artwork, what you're watching, your apps. No ads, no "recommended for you", 
 ## Install
 
 > [!NOTE]
-> Veil is in **beta**. It's made and tested on the Google TV Streamer; reports from other TVs are very welcome in [Issues](https://github.com/trbrnt/Veil/issues).
+> Veil is made and tested on the Google TV Streamer; reports from other TVs are very welcome in [Issues](https://github.com/trbrnt/Veil/issues).
 
 <img src="assets/installer-app.png" align="right" width="290" alt="The Veil Installer app on a phone, installing Veil on a TV: paired, connected, downloaded with the checksum verified, the TV's settings saved">
 

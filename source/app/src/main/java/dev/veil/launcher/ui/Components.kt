@@ -305,6 +305,8 @@ private fun PrivacyPanel(state: LauncherState) {
             Text(
                 when {
                     on -> "Every lookup your TV makes is encrypted and filtered before it leaves the house. Ads and trackers never get an answer."
+                    paused && state.dnsResumeAt <= state.minuteTick ->
+                        "The pause is over. Ad blocking comes back on by itself as soon as the TV is online. Press OK to try now."
                     paused -> "Ad blocking is paused and raises itself again at $resumeTime (${minutesLeft(state)} min). Press OK to bring it back now."
                     else -> "Lookups go through your network's default DNS, so ads and trackers get through. Press OK to raise the veil."
                 },
@@ -450,6 +452,7 @@ private fun PrivacyPill(state: LauncherState, modifier: Modifier = Modifier) {
         state.dnsMessage != null -> state.dnsMessage!!
         state.dnsOn -> state.blockedToday?.let { "No ads · No tracking · ${NumberFormat.getIntegerInstance().format(it)} blocked" }
             ?: "No ads · No tracking"
+        state.dnsPaused && state.dnsResumeAt <= state.minuteTick -> "Ad blocking resumes when online"
         state.dnsPaused -> "Ad blocking paused · ${minutesLeft(state)} min"
         else -> "Ad blocking off"
     }

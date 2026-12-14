@@ -95,8 +95,16 @@ class Trakt(context: Context) : Tracker {
             .apply()
     }
 
-    @Synchronized
-    private fun refresh(): Boolean {
+    /**
+     * Renews the sign-in. Trakt's refresh tokens work once, and Home and the screensaver each have their
+     * own Trakt object, so renewals take turns app-wide ([LOCK]) and one that another call already did is
+     * used instead of renewing again. [stale]: the access token Trakt just refused; null when renewing
+     * because it's about to run out.
+     */
+    private fun refresh(stale: String?): Boolean = synchronized(LOCK) {
+        val access = prefs.getString("access", null)
+        if (stale == null && System.currentTimeMillis() <= prefs.getLong("expires", 0) - 60_000) return true
+        if (stale != null && access != stale) return access != null // renewed in the meantime
         val refresh = prefs.getString("refresh", null) ?: return false
         val (code, text) = Http.call(
             "POST", "$API/oauth/token",
@@ -108,34 +116,35 @@ class Trakt(context: Context) : Tracker {
                 .withSecret().toString(),
         )
         if (code == 200) { saveTokens(JSONObject(text)); return true }
-        if (code == 400 || code == 401) disconnect() // refresh token revoked or expired
+        // Refresh token revoked or expired: signed out (unless it changed meanwhile, i.e. it wasn't the last one).
+        if ((code == 400 || code == 401) && prefs.getString("refresh", null) == refresh) disconnect()
         return false
     }
 
-    private fun headers() = mapOf(
+    private fun headers(token: String) = mapOf(
         "trakt-api-version" to "2",
         "trakt-api-key" to clientId,
-        "Authorization" to "Bearer ${prefs.getString("access", "")}",
+        "Authorization" to "Bearer $token",
     )
 
+    private fun token() = prefs.getString("access", "").orEmpty()
+
+    /** One call with a current token; if Trakt refuses the token, renews it (see [refresh]) and tries once more. */
+    private fun call(method: String, path: String, body: String? = null): Pair<Int, String> {
+        if (System.currentTimeMillis() > prefs.getLong("expires", 0) - 60_000) refresh(stale = null)
+        val used = token()
+        val r = Http.call(method, API + path, headers(used), body)
+        return if (r.first == 401 && refresh(stale = used)) Http.call(method, API + path, headers(token()), body) else r
+    }
+
     fun get(path: String): String {
-        if (System.currentTimeMillis() > prefs.getLong("expires", 0) - 60_000) refresh()
-        var (code, text) = Http.call("GET", API + path, headers())
-        if (code == 401 && refresh()) {
-            val retry = Http.call("GET", API + path, headers())
-            code = retry.first; text = retry.second
-        }
+        val (code, text) = call("GET", path)
         if (code !in 200..299) throw IOException("Trakt returned $code")
         return text
     }
 
-    /** POST/DELETE with the same token refresh as [get]. Returns the HTTP status code. */
-    fun send(method: String, path: String, body: JSONObject? = null): Int {
-        if (System.currentTimeMillis() > prefs.getLong("expires", 0) - 60_000) refresh()
-        var code = Http.call(method, API + path, headers(), body?.toString()).first
-        if (code == 401 && refresh()) code = Http.call(method, API + path, headers(), body?.toString()).first
-        return code
-    }
+    /** POST/DELETE with the same token handling as [get]. Returns the HTTP status code. */
+    fun send(method: String, path: String, body: JSONObject? = null): Int = call(method, path, body?.toString()).first
 
     // ---- Writes used by the Continue Watching hold menu ----
 
@@ -191,6 +200,8 @@ class Trakt(context: Context) : Tracker {
 
     companion object {
         const val API = "https://api.trakt.tv"
+        /** Token renewals take turns across every Trakt object in the app. */
+        private val LOCK = Any()
         /** Redirect URI for Development apps. Sign-in uses the device code; only token refresh sends one. */
         private const val OOB = "urn:ietf:wg:oauth:2.0:oob"
     }

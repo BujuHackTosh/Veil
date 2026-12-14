@@ -55,6 +55,26 @@ class PrivateDns(private val context: Context) {
         context.getSystemService(AlarmManager::class.java).cancel(resumeIntent())
     }
 
+    /** The pause is over but turning ad blocking back on didn't work yet (e.g. Wi-Fi still asleep). */
+    val resumeOverdue: Boolean get() = resumeAt in 1..System.currentTimeMillis() && !isOn
+
+    /**
+     * Tries again in a few minutes, keeping the pause (so Veil also retries when it comes to the front).
+     * Not a wake-up alarm: while the TV sleeps it waits, and runs as soon as the TV is back on.
+     */
+    fun retryResumeLater() {
+        context.getSystemService(AlarmManager::class.java)
+            .setAndAllowWhileIdle(AlarmManager.RTC, System.currentTimeMillis() + RETRY_MS, resumeIntent())
+    }
+
+    /** The TV is online (Android checked the connection), so a new DNS server can be tested. */
+    val networkReady: Boolean
+        get() {
+            val cm = context.getSystemService(ConnectivityManager::class.java)
+            val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+            return caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        }
+
     private fun resumeIntent(): PendingIntent = PendingIntent.getBroadcast(
         context, 1, Intent(context, DnsResumeReceiver::class.java),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -86,5 +106,6 @@ class PrivateDns(private val context: Context) {
     private companion object {
         const val MODE = "private_dns_mode"
         const val SPECIFIER = "private_dns_specifier"
+        const val RETRY_MS = 5 * 60_000L
     }
 }
