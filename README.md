@@ -107,6 +107,7 @@ That's it. The installer pairs with the TV using the code it shows, saves the TV
 - **Your tracker login stays on the TV**, in Veil's private storage, excluded from Android backups.
 - **Ad blocking is off until you turn it on.** It uses Android's built-in Private DNS, so it covers every app.
 - **Nothing on the TV's system is removed.** Google's own home screen stays installed.
+- **Install reports are opt-in and anonymous.** The installer asks before sending one; Veil itself never does.
 
 <details>
 <summary><b>What Veil talks to, and why</b></summary>
@@ -121,6 +122,23 @@ That's it. The installer pairs with the TV using the code it shows, saves the TV
 | **Wallhaven** | Plain searches like "Iceland" or "storm clouds", for the Ambient photos. Nothing about you. Switch Ambient to Continue Watching to stop it |
 | **NextDNS API** | Your blocked-tracker stats, if you use NextDNS |
 | **GitHub** | Once a day, checks for a newer Veil. Nothing about you. Can be switched off in the Veil menu |
+
+</details>
+
+<details>
+<summary><b>Install reports (installer only, if you say yes)</b></summary>
+<br>
+
+After connecting to your TV, the installer asks whether to send one anonymous report when it's done (Yes is preselected, No sends nothing). It helps the next person with the same TV: once 3 TVs of a model have Veil running, the installer shows "Works on your TV".
+
+| Sent | Never sent |
+|---|---|
+| TV brand, model and codename (like *Philips 65PUS8505/12*) | Your name, accounts, Wi-Fi or IP address (not stored) |
+| Android and Veil version, Windows/macOS/Linux | Apps, what you watch, anything from Veil's settings |
+| Whether it worked, or the step and short error code where it stopped | The error message itself, or anything you typed |
+| A random number made up on your computer, so a TV is counted once | Anything that identifies your TV (serial number, Android ID, name) |
+
+Reports are kept for 400 days. The code that receives them is in [`reports/`](reports), and the public list of working TVs is [`tvs.json`](https://github.com/trbrnt/Veil/blob/data/tvs.json) on the `data` branch.
 
 </details>
 

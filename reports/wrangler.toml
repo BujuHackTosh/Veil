@@ -1,0 +1,31 @@
+name = "veil-reports"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Daily: drop old reports (kept for 400 days).
+[triggers]
+crons = ["17 3 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "veil-reports"
+database_id = "960888f9-a0aa-4427-b1ec-c0a631cfbcd9"
+
+# Per IP address, kept only in Cloudflare's memory for the minute it counts (never stored).
+[[ratelimits]]
+name = "REPORT_LIMIT"
+namespace_id = "7301"
+simple = { limit = 4, period = 60 }
+
+[[ratelimits]]
+name = "READ_LIMIT"
+namespace_id = "7302"
+simple = { limit = 30, period = 60 }
+
+[[ratelimits]]
+name = "DASH_LIMIT"
+namespace_id = "7303"
+simple = { limit = 20, period = 60 }
+
+# The dashboard password is a secret, set with:  npx wrangler secret put DASHBOARD_PASSWORD

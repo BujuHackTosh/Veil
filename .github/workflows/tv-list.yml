@@ -1,0 +1,66 @@
+# Copies the public list of TVs Veil is known to work on (from the install reports Worker) to the "data"
+# branch once a day. The installers read it from there. The Worker never gets a GitHub token: this Action
+# pulls, checks every entry against strict patterns, and commits only when something changed.
+name: TV list
+
+on:
+  schedule:
+    - cron: "40 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tv-list
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      REPORTS_URL: ${{ vars.REPORTS_URL }}
+    steps:
+      - name: Fetch and check the list
+        run: |
+          set -eu
+          if [ -z "$REPORTS_URL" ]; then echo "Set the REPORTS_URL repository variable first."; exit 1; fi
+          curl -fsS --max-time 30 --max-filesize 2000000 "$REPORTS_URL/v1/tvs.json" -o raw.json
+          python3 - <<'EOF'
+          import json, re, sys
+          d = json.load(open("raw.json"))
+          assert d.get("v") == 1 and isinstance(d.get("tvs"), list) and len(d["tvs"]) <= 5000, "bad shape"
+          assert isinstance(d.get("works_at"), int) and 1 <= d["works_at"] <= 100, "bad works_at"
+          key = re.compile(r"^[a-z0-9 ._()+/-]{1,48}\|[a-z0-9 ._()+/-]{1,48}\|[a-z0-9 ._()+/-]{1,48}$")
+          name = re.compile(r"^[A-Za-z0-9 ._()+/-]{1,80}$")
+          ver = re.compile(r"^\d{1,2}(\.\d{1,2}){0,2}$")
+          out = []
+          for t in d["tvs"]:
+              assert set(t) == {"key", "name", "tvs", "android"}, "bad entry"
+              assert key.match(t["key"]) and name.match(t["name"]), "bad name"
+              assert isinstance(t["tvs"], int) and 0 < t["tvs"] < 10**7, "bad count"
+              assert isinstance(t["android"], list) and len(t["android"]) <= 20 and all(isinstance(a, str) and ver.match(a) for a in t["android"]), "bad android"
+              out.append({k: t[k] for k in ("key", "name", "tvs", "android")})
+          out.sort(key=lambda t: (-t["tvs"], t["key"]))
+          json.dump({"v": 1, "works_at": d["works_at"], "tvs": out}, open("tvs.json", "w"), indent=1)
+          open("tvs.tsv", "w").write("".join(f"{t['key']}\t{t['name']}\t{t['tvs']}\n" for t in out))
+          print(f"{len(out)} TV models")
+          EOF
+
+      - name: Commit to the data branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git clone --quiet --depth 1 --branch data "$url" out 2>/dev/null; then :; else
+            git init --quiet -b data out && git -C out remote add origin "$url"
+          fi
+          cp tvs.json tvs.tsv out/
+          cd out
+          git add tvs.json tvs.tsv
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "TV list $(date -u +%Y-%m-%d)"
+          git push --quiet origin data
