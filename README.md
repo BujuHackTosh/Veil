@@ -7,7 +7,7 @@
 **A calm, private home screen for Google TV and Android TV.**<br>
 Big artwork, what you're watching, your apps. No ads, no "recommended for you", no tracking.
 
-[![Latest release](https://img.shields.io/github/v/release/trbrnt/Veil?include_prereleases&label=release&color=D9FF6B&labelColor=15171C&style=flat-square)](https://github.com/trbrnt/Veil/releases)
+[![Latest release](https://img.shields.io/github/v/release/trbrnt/Veil?include_prereleases&sort=semver&filter=v*&label=release&color=D9FF6B&labelColor=15171C&style=flat-square)](https://github.com/trbrnt/Veil/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-D9FF6B?labelColor=15171C&style=flat-square)](LICENSE)
 [![Android TV 9+](https://img.shields.io/badge/Android_TV-9%2B-D9FF6B?labelColor=15171C&style=flat-square)](#install)
 
@@ -26,23 +26,26 @@ Big artwork, what you're watching, your apps. No ads, no "recommended for you", 
 > [!NOTE]
 > Veil is in **beta**. It's made and tested on the Google TV Streamer; reports from other TVs are very welcome in [Issues](https://github.com/trbrnt/Veil/issues).
 
-**1. On the TV,** turn on **Developer options** (Settings › System › About, click *Build* 7 times), then **Wireless debugging** (or USB / Network debugging).
+<img src="assets/installer-app.png" align="right" width="290" alt="The Veil Installer app on a phone, installing Veil on a TV: paired, connected, downloaded with the checksum verified, the TV's settings saved">
 
-**2. On an Android phone on the same Wi-Fi,** install the **Veil Installer** app and open it:
+**Install it from your Android phone.** No computer, no cables, no keys: the **Veil Installer** app does everything over Wi-Fi.
 
-<p><a href="https://github.com/trbrnt/Veil/releases/download/installer/veil-installer.apk"><b>⬇ Download Veil Installer (APK)</b></a></p>
+<a href="https://github.com/trbrnt/Veil/releases/download/installer/veil-installer.apk"><img src="assets/download-installer.svg" alt="Download Veil Installer" height="54"></a><br>
+<sub>Android app (APK) · free · open source ([`source/installer`](source/installer))</sub>
 
-It finds the TV by itself; you type the pairing code the TV shows. Your phone may ask you to allow installing apps from your browser first.
+1. **Turn on Developer options on the TV.** Settings › System › About, click *Build* 7 times. Then Developer options › **Wireless debugging** › *Pair device with pairing code*.
+2. **Open the app and type the code.** It finds the TV by itself, saves its settings so everything can be undone, and installs the latest [release](https://github.com/trbrnt/Veil/releases) with its checksum verified. About two minutes.
+3. **Set up Veil, right in the app.** Pick your tracker, ad blocking, weather and theme. From then on Veil **updates itself**.
 
-**3. Set up Veil, right in the app.** Pick your tracker, ad blocking, weather and theme. About two minutes.
+<sub>Your phone may ask you to allow installing apps from your browser first. To remove Veil later, open the app again and choose **Remove Veil**: it puts back the TV's own home screen, screensaver and settings.</sub>
 
-That's it. The installer pairs with the TV, saves the TV's settings so everything can be undone, and installs the latest [release](https://github.com/trbrnt/Veil/releases) with its checksum verified. No USB, no keys, no building. From then on Veil **updates itself** from the Veil menu.
+<br clear="right">
 
 <details>
 <summary><b>No Android phone? Install from a computer instead</b></summary>
 <br>
 
-On a computer on the same Wi-Fi, run one command, then finish on any phone by scanning the code on the TV:
+On a computer on the same Wi-Fi, run one command. It does the same steps; you finish by scanning the code on the TV with any phone.
 
 ```powershell
 # Windows (PowerShell)
@@ -54,11 +57,9 @@ irm https://trbrnt.github.io/Veil/install.ps1 | iex
 curl -fsSL https://trbrnt.github.io/Veil/install.sh | bash
 ```
 
-The installer scripts are open source on the [`gh-pages`](https://github.com/trbrnt/Veil/tree/gh-pages) branch.
+To remove Veil, run the same command and choose **Remove Veil**. The scripts are open source on the [`gh-pages`](https://github.com/trbrnt/Veil/tree/gh-pages) branch.
 
 </details>
-
-**To remove Veil,** open the app (or run the command) again and choose **Remove Veil**. It puts back the TV's own home screen, screensaver and settings. The phone app's source is in [`source/installer`](source/installer).
 
 ### Tested TVs
 
