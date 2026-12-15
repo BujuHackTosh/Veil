@@ -118,6 +118,21 @@ fun Finished(ui: Ui, inst: Installer, open: (String) -> Unit) {
                 "Not finished with setup? Veil's setup screen is still on the TV; you can also open it later from the Veil menu > Set up from your phone.",
                 color = Muted, fontSize = 14.sp, lineHeight = 20.sp,
             )
+            if (ui.companion) Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card)
+                    .border(1.5.dp, Lime.copy(alpha = .55f), RoundedCornerShape(20.dp)).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                Text("This phone is your remote", color = Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text("It's paired with ${ui.tv?.title ?: "your TV"} already: what's playing, Continue Watching, search, typing and more. This app opens to it from now on.",
+                    color = Muted, fontSize = 15.sp, lineHeight = 21.sp)
+                Button(
+                    onClick = { context.startActivity(android.content.Intent(context, CompanionActivity::class.java)) },
+                    modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Bg),
+                ) { Text("Open the remote", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+            }
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card)
                     .border(1.dp, Line, RoundedCornerShape(20.dp)).padding(20.dp),

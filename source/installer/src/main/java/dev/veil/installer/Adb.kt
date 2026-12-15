@@ -37,6 +37,8 @@ class Adb(dir: File, api: Int) : AbsAdbConnectionManager() {
     private val key: PrivateKey
     private val cert: Certificate
     @Volatile private var target: Pair<String, Int>? = null
+    /** The TV this is connected to (its address on the Wi-Fi), or null. */
+    val host: String? get() = target?.first
 
     init {
         setApi(api)

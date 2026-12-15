@@ -47,6 +47,7 @@ data class Ui(
     val finished: List<String> = emptyList(),
     val reportSent: Boolean = false,
     val setupComplete: Boolean = false,  // Veil's setup screen on the TV closed (finished on the phone)
+    val companion: Boolean = false,      // this phone was just paired as the TV's companion (remote)
     val failure: String? = null,
 )
 
@@ -376,6 +377,9 @@ class Installer(private val context: Context) {
         val url = setupUrl(if (expectSetup || setupAsked) 12_000 else 4_000)
         val started = url != null || sh("pidof $pkg").isNotBlank()
         val sent = sendReport("ok", "", started, homeDirect)
+        // This phone becomes the TV's remote right away: no QR code or pairing code to deal with later.
+        val companion = started && runCatching { pairCompanion() }.onFailure { Trace.error("companion pairing failed", it) }.getOrDefault(false)
+        if (companion) done("This phone is now a remote for the TV")
         // With a setup address, setting Veil up on this phone is the next step; otherwise straight to the end.
         val next = when {
             url != null -> emptyList()
@@ -383,7 +387,51 @@ class Installer(private val context: Context) {
             else -> listOf("Your settings and sign-ins are as they were. To change them: Veil menu > Set up from your phone.")
         }
         set { it.copy(screen = if (url != null) Screen.DONE else Screen.FINISHED, busy = null, progress = null,
-            setupUrl = url, reportSent = sent, finished = next) }
+            setupUrl = url, reportSent = sent, finished = next, companion = companion) }
+    }
+
+    /** Where Veil's phone companion answers on the connected TV ("http://host:port/") and the TV's ID, or null. */
+    private suspend fun companionAt(waitMs: Long): Pair<String, String>? {
+        val host = adb.host ?: return null
+        val end = System.currentTimeMillis() + waitMs
+        while (true) {
+            // 8730, or the next free port up to 8736 (CompanionServer.PORTS).
+            for (port in 8730..8736) {
+                val url = "http://$host:$port/"
+                io { companionIdAt(url) }?.let { return url to it }
+            }
+            if (System.currentTimeMillis() >= end) return null
+            delay(1000)
+        }
+    }
+
+    /**
+     * Pairs this phone with Veil's companion over ADB (`PAIR_COMPANION`, ADB-only), so the app opens straight to
+     * the remote. Skipped when the app is already paired: with this TV (and the TV still knows it: no second
+     * token piling up on updates), or with another TV, which it keeps (the app follows one TV; "Pair with a
+     * different TV" in its settings switches). Returns true when it paired now.
+     */
+    private suspend fun pairCompanion(): Boolean {
+        set { it.copy(busy = "Making this phone a remote for the TV") }
+        val (url, id) = companionAt(10_000) ?: run { Trace.add("companion: not answering (Veil too old?)"); return false }
+        val tvId = id.takeIf { it != COMPANION_LEGACY }
+        CompanionActivity.token(context)?.let { token ->
+            val mine = CompanionActivity.tvId(context)
+            if (mine == null || tvId == null || mine != tvId) { Trace.add("companion: the app is paired with another TV; kept"); return false }
+            if (io { companionKnows(url, token) } != false) {
+                CompanionActivity.rememberUrl(context, url)
+                Trace.add("companion: already paired with this TV")
+                return false
+            }
+            Trace.add("companion: this TV forgot the phone; pairing again")
+        }
+        val name = (Build.MODEL ?: "").trim().takeIf { it.length > 1 }?.take(40) ?: "Android phone"
+        val reply = sh("am broadcast -f 0x20 -n $pkg/.SettingsTransfer -a $pkg.PAIR_COMPANION --es name ${quote(name)}", 20, quiet = true)
+        val token = Regex("""result=1, data="([A-Za-z0-9_-]{20,100})"""").find(reply)?.groupValues?.get(1)
+            ?: run { Trace.add("companion: Veil didn't pair the phone"); return false }
+        CompanionActivity.rememberTv(context, url, tvId, token)
+        Trace.add("companion: paired this phone")
+        return true
     }
 
     /** The phone setup address, asked from Veil while its setup screen is open (only ADB may ask). */
@@ -517,6 +565,12 @@ class Installer(private val context: Context) {
         else { sh("settings delete secure enabled_accessibility_services"); sh("settings put secure accessibility_enabled 0") }
         sh("cmd notification disallow_listener $pkg/$pkg.MediaListener")
         set { it.copy(busy = "Removing Veil") }
+        // The app's companion pairing with this TV goes with Veil (its tokens live in Veil).
+        val mine = CompanionActivity.tvId(context)
+        if (mine != null && runCatching { companionAt(0) }.getOrNull()?.second == mine) {
+            CompanionActivity.forgetTv(context)
+            Trace.add("companion: forgot this TV")
+        }
         sh("pm uninstall $pkg", SLOW)
         sh("am start -a android.intent.action.MAIN -c android.intent.category.HOME", SLOW)
         done("Veil is removed and the TV's settings are back")

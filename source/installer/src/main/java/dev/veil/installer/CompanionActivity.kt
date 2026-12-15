@@ -143,6 +143,15 @@ class CompanionActivity : ComponentActivity() {
         fun setPaired(c: Context, on: Boolean) { prefs(c).edit().putBoolean("paired", on).apply() }
         /** "Pair with a different TV": forget this phone's TV so the next search takes any Veil TV. */
         fun forgetTv(c: Context) { prefs(c).edit().remove("url").remove("tv_id").remove("token").putBoolean("paired", false).apply() }
+        fun token(c: Context): String? = prefs(c).getString("token", null)?.takeIf { it.isNotEmpty() }
+        fun tvId(c: Context): String? = prefs(c).getString("tv_id", null)
+        /** Paired by the installer over ADB right after installing: the same as pairing on the page with a code. */
+        fun rememberTv(c: Context, url: String, tvId: String?, token: String) {
+            prefs(c).edit().putString("url", url).putString("token", token).putBoolean("paired", true)
+                .apply { if (tvId != null) putString("tv_id", tvId) else remove("tv_id") }.apply()
+        }
+        /** Same TV, same pairing: only where it answers is updated. */
+        fun rememberUrl(c: Context, url: String) { prefs(c).edit().putString("url", url).apply() }
     }
 }
 
@@ -159,8 +168,8 @@ private suspend fun findTv(context: Context): String? = withContext(Dispatchers.
     val prefs = context.getSharedPreferences("companion", Context.MODE_PRIVATE)
     val mine = prefs.getString("tv_id", null)
     prefs.getString("url", null)?.let { url ->
-        val id = idAt(url)
-        if (id != null && (mine == null || id == mine || id == LEGACY)) return@withContext url
+        val id = companionIdAt(url)
+        if (id != null && (mine == null || id == mine || id == COMPANION_LEGACY)) return@withContext url
     }
     val found = withTimeoutOrNull(8_000) {
         Discovery.find(context, "_veil._tcp").first { mine == null || it.id == mine }
@@ -171,18 +180,28 @@ private suspend fun findTv(context: Context): String? = withContext(Dispatchers.
     url
 }
 
-private const val LEGACY = "?"
+internal const val COMPANION_LEGACY = "?"
 
-/** The ID of the Veil TV answering at [url], [LEGACY] for a Veil too old to say, or null when nothing answers. */
-private fun idAt(url: String): String? = runCatching {
+/** The ID of the Veil TV answering at [url], [COMPANION_LEGACY] for a Veil too old to say, or null when nothing answers. */
+internal fun companionIdAt(url: String): String? = runCatching {
     val c = URL(url + "api/id").openConnection() as HttpURLConnection
     c.connectTimeout = 1_500; c.readTimeout = 1_500
     try {
         when (c.responseCode) {
-            200 -> org.json.JSONObject(c.inputStream.bufferedReader().readText()).optString("id").ifEmpty { LEGACY }
-            401, 404 -> LEGACY
+            200 -> org.json.JSONObject(c.inputStream.bufferedReader().readText()).optString("id").ifEmpty { COMPANION_LEGACY }
+            401, 404 -> COMPANION_LEGACY
             else -> null
         }
+    } finally { c.disconnect() }
+}.getOrNull()
+
+/** Whether the TV at [url] still knows [token] (true/false), or null when it doesn't answer. */
+internal fun companionKnows(url: String, token: String): Boolean? = runCatching {
+    val c = URL(url + "api/hello").openConnection() as HttpURLConnection
+    c.connectTimeout = 1_500; c.readTimeout = 3_000
+    c.setRequestProperty("Authorization", "Bearer $token")
+    try {
+        when (c.responseCode) { 200 -> true; 401 -> false; else -> null }
     } finally { c.disconnect() }
 }.getOrNull()
 
