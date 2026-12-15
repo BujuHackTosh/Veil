@@ -128,6 +128,7 @@ object VeilIcons {
     val HalfCircle = icon("half", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 3v18")
     val Star = icon("star", "M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z")
     val Pin2 = icon("pin2", "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z M12 7a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z")
+    val StarFilled = icon("star-filled", "M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z", filled = true)
     val Check = icon("check", "M5 12.5l4.5 4.5L19 7.5")
     val Phone = icon("phone", "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z M11 18h2")
     val ChevronDown = icon("chevron-down", "M6 9l6 6 6-6")

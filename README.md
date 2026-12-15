@@ -131,13 +131,16 @@ Open-source TV apps, one press away. The **Store** button next to the Veil menu 
 | **The right file for your TV** | 32-bit or 64-bit, picked automatically |
 
 <details>
-<summary><b>The 34 apps in the Store</b></summary>
+<summary><b>The 37 apps in the Store</b></summary>
 <br>
 
 - **Watch:** TizenTube, SmartTube, NewPipe, Flow, Nuvio, Nuvio Arc, Nuvio KE, CloudStream, Jellyfin, Wholphin, Streamyfin, Moonfin, Nova Video Player, Just Player, mpv, Next Player, SmartTwitchTV, M3U, StreamVault
+- **Listen:** Kreate, RadioDroid
 - **Play:** Moonlight, Artemis, Lemuroid
 - **Home & photos:** Immich, Home Assistant, Aves
-- **Tools:** TV Bro, LocalSend, Syncthing, LeanKeyboard, Material Files, SD Maid SE, Key Mapper, Proton VPN, Tailscale
+- **Tools:** TV Bro, LocalSend, Syncthing, LeanKeyboard, Material Files, SD Maid SE, Key Mapper, Mouse Toggle, Proton VPN, Tailscale
+
+In the Store, each section is sorted by GitHub stars, shown on every app.
 
 The list is [`store/catalog.json`](store/catalog.json). A [GitHub Action](.github/workflows/store.yml) checks each app's new releases every 6 hours and publishes [`store.json`](https://github.com/trbrnt/Veil/blob/data/store.json) on the `data` branch, which Veil reads. Missing an app? [Suggest it in Issues](https://github.com/trbrnt/Veil/issues): it needs APKs in its GitHub releases and to work with a remote.
 

@@ -121,11 +121,13 @@ fun StoreScreen(state: LauncherState) {
             return@Column
         }
 
-        val updates = apps.filter { states[it.id] == Store.State.UPDATE || Store.jobs[it.id] != null }
+        // Most-starred first in every section (then by name).
+        val byStars = apps.sortedWith(compareByDescending<Store.App> { it.stars }.thenBy { it.name.lowercase() })
+        val updates = byStars.filter { states[it.id] == Store.State.UPDATE || Store.jobs[it.id] != null }
         val sections = buildList {
             if (updates.isNotEmpty()) add("UPDATES & DOWNLOADS" to updates)
             CATEGORIES.forEach { (cat, title) ->
-                apps.filter { it.category == cat && it !in updates }.takeIf { it.isNotEmpty() }?.let { add(title to it) }
+                byStars.filter { it.category == cat && it !in updates }.takeIf { it.isNotEmpty() }?.let { add(title to it) }
             }
         }
         val first = sections.firstOrNull()?.second?.firstOrNull()
@@ -172,6 +174,15 @@ private fun StoreTile(app: Store.App, state: Store.State?, job: Store.Job?, onCl
         ) {
             Box(Modifier.fillMaxSize().glassGlint(glass)) {
                 Banner(app, Modifier.fillMaxSize())
+                if (app.stars > 0) Row(
+                    Modifier.align(Alignment.TopStart).padding(7.dp).clip(RoundedCornerShape(50))
+                        .background(Color.Black.copy(alpha = 0.62f)).padding(start = 6.dp, end = 7.dp, top = 3.dp, bottom = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(VeilIcons.StarFilled, contentDescription = null, modifier = Modifier.size(9.dp), tint = Color(0xFFFFD166))
+                    Spacer(Modifier.width(3.dp))
+                    Text(starCount(app.stars), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                }
                 when {
                     job != null && !job.failed -> Box(
                         Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp).background(Color.Black.copy(alpha = 0.5f)),
@@ -213,6 +224,13 @@ private fun Banner(app: Store.App, modifier: Modifier) {
             model = app.art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
         )
     }
+}
+
+/** 940, 4.6k, 41k. */
+private fun starCount(n: Int): String = when {
+    n < 1000 -> "$n"
+    n < 10_000 -> "%.1fk".format(java.util.Locale.ROOT, n / 1000.0).replace(".0k", "k")
+    else -> "${(n + 500) / 1000}k"
 }
 
 private fun size(bytes: Long) = if (bytes >= 1_000_000) "${(bytes + 500_000) / 1_000_000} MB" else "${(bytes + 500) / 1000} kB"
@@ -263,6 +281,7 @@ private fun StoreAppDialog(state: LauncherState, app: Store.App, onClose: () -> 
                 Text(app.summary, fontSize = 12.sp, lineHeight = 17.sp)
                 val facts = buildList {
                     add("Version ${app.version}")
+                    if (app.stars > 0) add("${starCount(app.stars)} stars on GitHub")
                     file?.let { add(size(it.size)) }
                     released(app.released)?.let { add(it) }
                     add("github.com/${app.repo}")

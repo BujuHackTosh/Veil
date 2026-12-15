@@ -51,6 +51,8 @@ object Store {
         val id: String, val name: String, val pkg: String, val category: String, val summary: String,
         val repo: String, val cert: String, val version: String, val released: String, val art: String?,
         val files: List<ApkFile>,
+        /** GitHub stars (rounded to 2 digits by the Action); the Store sorts by them. 0 = unknown. */
+        val stars: Int = 0,
     )
 
     enum class State { INSTALL, OPEN, UPDATE, OTHER_BUILD, UNSUPPORTED }
@@ -143,6 +145,7 @@ object Store {
                     category = o.getString("category"), summary = o.getString("summary"), repo = o.getString("repo"),
                     cert = o.getString("cert").lowercase(), version = o.getString("version"),
                     released = o.optString("released"), art = o.str("art")?.takeIf { it.startsWith("https://") },
+                    stars = o.optInt("stars", 0).coerceAtLeast(0),
                     files = (0 until fs.length()).map { j ->
                         val f = fs.getJSONObject(j)
                         val abis = f.optJSONArray("abis")
