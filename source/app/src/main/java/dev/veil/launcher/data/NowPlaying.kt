@@ -51,16 +51,26 @@ class NowPlaying(private val context: Context) {
     private val component = ComponentName(context, MediaListener::class.java)
     private val handler = Handler(Looper.getMainLooper())
     private var controllers: List<MediaController> = emptyList()
-    /** Art for the current song: (song key, small, large). Only ever holds real artwork. */
-    private var artCache: Triple<String, ImageBitmap, ImageBitmap>? = null
+    /** Resized art for one song, and the fingerprint of the picture it was made from. */
+    private class Art(val key: String, val sig: Long, val small: ImageBitmap, val large: ImageBitmap)
+    private var artCache: Art? = null
+    /**
+     * Fingerprint of the picture each of the last few songs ended up with. Players (Spotify especially)
+     * sometimes re-send the previous song's cover after the new one arrived: that never replaces a cover.
+     */
+    private val recentSigs = LinkedHashMap<String, Long>()
+    /** Last bitmap fingerprinted: players re-report the same metadata many times a second. */
+    private var lastBmp: Bitmap? = null
+    private var lastSig = 0L
     /** Song whose artwork hasn't arrived yet, and since when. */
     private var missingArtKey: String? = null
     private var missingArtSince = 0L
     private val recheck = Runnable { recompute() }
     /** Album art is resized here, off the UI thread (song changes stay smooth). */
     private val artWorker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "veil-art").apply { isDaemon = true } }
-    /** The song whose artwork is being resized right now. */
+    /** The song and picture being resized right now (a changed picture for the same song re-queues). */
     private var artPending: String? = null
+    private var artPendingSig = 0L
     /** Re-evaluates when a paused session reaches the hide time. */
     private val hideCheck = Runnable { recompute() }
     /** When we first saw each app paused (fallback if the player doesn't timestamp its state). */
@@ -138,31 +148,47 @@ class NowPlaying(private val context: Context) {
         val artKey = "${c.packageName}|$title|$artist"
         var small: ImageBitmap? = null
         var large: ImageBitmap? = null
-        val cached = artCache?.takeIf { it.first == artKey }
+        val bmp: Bitmap? = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        if (bmp !== lastBmp) { lastBmp = bmp; lastSig = fingerprintOf(bmp) }
+        val sig = lastSig
+        // The cover this song already has stays unless the player now offers a different picture, and
+        // never for a picture that belonged to a previous song (re-sent between tracks).
+        val cached = artCache?.takeIf {
+            it.key == artKey && (bmp == null || it.sig == sig || recentSigs.any { (k, s) -> k != artKey && s == sig })
+        }
         if (cached != null) {
-            small = cached.second; large = cached.third
+            small = cached.small; large = cached.large
         } else {
-            val bmp: Bitmap? = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-                ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART)
-                ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
             fun scaled(b: Bitmap, size: Int): ImageBitmap? {
                 val s = minOf(size, maxOf(b.width, b.height))
                 return runCatching { Bitmap.createScaledBitmap(b, s, s, true).asImageBitmap() }.getOrNull()
+            }
+            fun save(s96: ImageBitmap, s640: ImageBitmap) {
+                artCache = Art(artKey, sig, s96, s640)
+                recentSigs.remove(artKey)
+                recentSigs[artKey] = sig
+                while (recentSigs.size > 4) recentSigs.remove(recentSigs.keys.first())
+                missingArtKey = null
+                handler.removeCallbacks(recheck)
             }
             when {
                 bmp != null && track != null -> {
                     // Resize on the worker; until it's done (a few ms) keep the current cover, as in the
                     // "artwork arrives a moment later" case below. (The very first song is resized right away.)
-                    if (artPending != artKey) {
-                        artPending = artKey
+                    // A song that starts with the previous cover (an album's shared one, or the player
+                    // still holding the old one) shows it; its own cover replaces it as soon as it arrives.
+                    if (artPending != artKey || artPendingSig != sig) {
+                        artPending = artKey; artPendingSig = sig
                         artWorker.execute {
                             val s96 = scaled(bmp, 96); val s640 = scaled(bmp, 640)
                             handler.post {
-                                if (artPending == artKey) artPending = null
-                                if (s96 != null && s640 != null) {
-                                    artCache = Triple(artKey, s96, s640)
-                                    missingArtKey = null
-                                    handler.removeCallbacks(recheck)
+                                // Only the newest request counts: a newer song or picture queued meanwhile.
+                                // (A failed resize stays "pending" so it isn't retried in a loop.)
+                                if (artPending == artKey && artPendingSig == sig && s96 != null && s640 != null) {
+                                    artPending = null
+                                    save(s96, s640)
                                 }
                                 if (controllers.isNotEmpty()) recompute() // not after stop()
                             }
@@ -172,14 +198,11 @@ class NowPlaying(private val context: Context) {
                 }
                 bmp != null -> {
                     small = scaled(bmp, 96); large = scaled(bmp, 640)
+                    if (small != null && large != null) save(small, large)
                 }
             }
-            if (bmp != null && track != null) {
-                // Published below with the current cover; the resized one follows from the worker.
-            } else if (small != null && large != null) {
-                artCache = Triple(artKey, small, large)
-                missingArtKey = null
-                handler.removeCallbacks(recheck)
+            if (bmp != null) {
+                // Shown below (resized now, or the current cover until the worker's copy lands).
             } else {
                 // Players often send the new title first and the artwork a moment later. Keep the
                 // previous cover for up to 4 s instead of flashing a placeholder, then give up.
@@ -206,6 +229,15 @@ class NowPlaying(private val context: Context) {
             positionAt = ps?.lastPositionUpdateTime?.takeIf { it > 0 } ?: SystemClock.elapsedRealtime(),
             speed = ps?.playbackSpeed?.takeIf { it > 0f } ?: 1f,
         )
+    }
+
+    /** Cheap content fingerprint (an 8x8 thumbnail): tells whether two reports hold the same picture. */
+    private fun fingerprintOf(b: Bitmap?): Long {
+        if (b == null) return 0
+        val s = runCatching { Bitmap.createScaledBitmap(b, 8, 8, true) }.getOrNull() ?: return 0
+        val px = IntArray(64)
+        s.getPixels(px, 0, 8, 0, 0, 8, 8)
+        return px.fold(7L) { h, c -> h * 31 + c }
     }
 
     companion object {
