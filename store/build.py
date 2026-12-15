@@ -82,8 +82,9 @@ def badging(apk):
 
 
 def display_version(name, tag):
-    m = re.match(r"^(\d+(?:\.\d+)+)", name)
-    return m.group(1) if m else tag.lstrip("vV")
+    """1.1.2-0-gc530f5c5 → 1.1.2, 2026-09-17-release → 2026-09-17, but 1.2.0-arc.6.1 and 2.3.0-rc0 stay whole."""
+    m = re.match(r"^(\d{4}-\d{2}-\d{2}|\d+(?:\.\d+)+)(-(?:arc|beta|rc|alpha)[\w.]*)?", name)
+    return m.group(0) if m else tag.lstrip("vV")
 
 
 def check_catalog(cat):
@@ -93,7 +94,7 @@ def check_catalog(cat):
         assert re.fullmatch(r"[a-z0-9]{2,24}", a["id"]) and a["id"] not in ids, f"bad id {a.get('id')}"
         ids.add(a["id"])
         assert re.fullmatch(r"[A-Za-z0-9_.]+", a["package"]), a["id"]
-        assert a["category"] in ("watch", "listen", "play", "tools"), a["id"]
+        assert a["category"] in ("watch", "listen", "play", "home", "tools"), a["id"]
         assert re.fullmatch(r"[0-9a-f]{64}", a["cert"]), a["id"]
         assert re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", a["repo"]), a["id"]
         assert a["files"] and set(a["files"]) <= set(ABIS), a["id"]
