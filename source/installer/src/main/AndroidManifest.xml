@@ -5,6 +5,7 @@
          Plain http is only for Veil's setup page, which the TV serves on the home network
          (an address like http://192.168.x.x:8080, which can't have a certificate). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />

@@ -13,7 +13,10 @@ object Net {
     private const val REPORTS = "https://veil-reports.veil-launcher.workers.dev"
     private const val TV_LIST = "https://raw.githubusercontent.com/$REPO/data/tvs.json"
 
-    class Release(val tag: String, val url: String, val name: String, val sha256: String?, val size: Long)
+    class Release(val tag: String, val url: String, val name: String, val sha256: String?, val size: Long, val notes: String = "")
+
+    /** "v3.1.2" or "3.1.2" as major*10000+minor*100+patch (Veil's versionCode), or null. */
+    fun versionCode(tag: String) = code(tag.trim())
 
     private fun open(url: String, method: String = "GET", accept: String = "application/vnd.github+json"): HttpURLConnection =
         (URL(url).openConnection() as HttpURLConnection).apply {
@@ -47,6 +50,8 @@ object Net {
         return Release(
             rel.getString("tag_name"), apk.getString("browser_download_url"), apk.getString("name"),
             apk.optString("digest").takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:"), apk.optLong("size"),
+            // What's new: the text before the "Install or update" part the release workflow adds.
+            rel.optString("body").substringBefore("Install or update").trim().take(600),
         )
     }
 

@@ -82,13 +82,30 @@ class CompanionActivity : ComponentActivity() {
         // A share is sent once: not again when the activity is recreated (rotation, dark mode, process restore).
         if (savedInstanceState == null) intent.getStringExtra(EXTRA_SHARE)?.let { shared = it; shareSeq = 1 }
         intent.removeExtra(EXTRA_SHARE)
+        loadedGen = gen(this)
         setContent {
             Box(Modifier.fillMaxSize().background(bg).systemBarsPadding().imePadding()) {
-                CompanionScreen(shared, shareSeq, bridge, onClose = { finish() }, pick = ::pickFiles)
+                // A new pairing (made by the installer while this was open behind it) starts the page afresh.
+                key(reload) {
+                    CompanionScreen(shared, shareSeq, bridge, onClose = { finish() }, pick = ::pickFiles,
+                        onFound = { TvUpdate.onOpen(this@CompanionActivity, lifecycleScope) })
+                }
             }
             AppUpdateDialog()
-            LaunchedEffect(Unit) { AppUpdate.onOpen(this@CompanionActivity, lifecycleScope) }
+            TvUpdateDialog()
         }
+    }
+
+    private var reload by mutableIntStateOf(0)
+    private var loadedGen = 0
+
+    /** Every time the companion comes to the front: a changed pairing reloads; updates for the app and the TV. */
+    override fun onResume() {
+        super.onResume()
+        val g = gen(this)
+        if (g != loadedGen) { loadedGen = g; reload++ }
+        AppUpdate.onOpen(this, lifecycleScope)
+        TvUpdate.onOpen(this, lifecycleScope)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -100,6 +117,8 @@ class CompanionActivity : ComponentActivity() {
     /** What the page may ask of the app. Only these; the page itself is Veil's, from the TV. */
     private val bridge = object {
         @JavascriptInterface fun close() = runOnUiThread { finish() }
+        /** A tap on the page's buttons: "key" for the remote's keys (a firmer click), else a light tick. */
+        @JavascriptInterface fun haptic(kind: String) = Haptics.tap(this@CompanionActivity, kind == "key")
         @JavascriptInterface fun paired(on: Boolean) = setPaired(this@CompanionActivity, on)
         /**
          * The phone's pairing, kept by the app rather than in the page's storage (which belongs to one TV
@@ -142,12 +161,17 @@ class CompanionActivity : ComponentActivity() {
         fun paired(c: Context) = prefs(c).getBoolean("paired", false)
         fun setPaired(c: Context, on: Boolean) { prefs(c).edit().putBoolean("paired", on).apply() }
         /** "Pair with a different TV": forget this phone's TV so the next search takes any Veil TV. */
-        fun forgetTv(c: Context) { prefs(c).edit().remove("url").remove("tv_id").remove("token").putBoolean("paired", false).apply() }
+        fun forgetTv(c: Context) {
+            prefs(c).edit().remove("url").remove("tv_id").remove("token").putBoolean("paired", false).putInt("gen", gen(c) + 1).apply()
+        }
         fun token(c: Context): String? = prefs(c).getString("token", null)?.takeIf { it.isNotEmpty() }
         fun tvId(c: Context): String? = prefs(c).getString("tv_id", null)
+        fun url(c: Context): String? = prefs(c).getString("url", null)
+        /** Counts pairings made or dropped outside the page, so an open companion knows to start again. */
+        fun gen(c: Context) = prefs(c).getInt("gen", 0)
         /** Paired by the installer over ADB right after installing: the same as pairing on the page with a code. */
         fun rememberTv(c: Context, url: String, tvId: String?, token: String) {
-            prefs(c).edit().putString("url", url).putString("token", token).putBoolean("paired", true)
+            prefs(c).edit().putString("url", url).putString("token", token).putBoolean("paired", true).putInt("gen", gen(c) + 1)
                 .apply { if (tvId != null) putString("tv_id", tvId) else remove("tv_id") }.apply()
         }
         /** Same TV, same pairing: only where it answers is updated. */
@@ -210,6 +234,7 @@ internal fun companionKnows(url: String, token: String): Boolean? = runCatching 
 private fun CompanionScreen(
     shared: String?, shareSeq: Int, bridge: Any, onClose: () -> Unit,
     pick: (android.webkit.ValueCallback<Array<Uri>>, android.webkit.WebChromeClient.FileChooserParams) -> Boolean,
+    onFound: () -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var base by remember { mutableStateOf<String?>(null) }
@@ -220,6 +245,7 @@ private fun CompanionScreen(
     BackHandler { web?.takeIf { it.canGoBack() }?.goBack() ?: onClose() }
 
     val b = base
+    LaunchedEffect(b) { if (b != null) onFound() }
     when {
         searching -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             CircularProgressIndicator(color = Lime)
@@ -264,6 +290,7 @@ private fun CompanionScreen(
                                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, request.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                                 return true
                             }
+                            override fun onPageFinished(view: WebView, url: String?) { view.evaluateJavascript(HAPTICS_JS, null) }
                         }
                         webChromeClient = object : android.webkit.WebChromeClient() {
                             override fun onShowFileChooser(v: WebView, cb: android.webkit.ValueCallback<Array<Uri>>, p: FileChooserParams) = pick(cb, p)
@@ -290,6 +317,36 @@ private fun CompanionScreen(
                     }
                 },
                 onRelease = { it.destroy() },
+            )
+        }
+    }
+}
+
+/**
+ * Haptics for the page (Veil's, from the TV), added by the app so it works with any Veil version: the page's own
+ * vibrate calls (each remote key press, hold-to-repeat included) become a firm click, any other button a light tick.
+ * A WebView has no vibration of its own.
+ */
+private const val HAPTICS_JS = """(function(){
+if(window.__veilHaptics||!window.VeilApp||!VeilApp.haptic)return;window.__veilHaptics=1;
+navigator.vibrate=function(){try{VeilApp.haptic('key')}catch(e){}return true};
+document.addEventListener('pointerdown',function(e){
+var t=e.target&&e.target.closest&&e.target.closest('button,.btn,label,a,[role=button],input[type=checkbox],input[type=radio]');
+if(!t||t.disabled||t.closest('#pad')||t.id==='k-back'||t.id==='k-home')return;
+try{VeilApp.haptic('tap')}catch(e){}},true);})();"""
+
+/** The phone's own haptics; off when the phone's touch feedback is off. */
+private object Haptics {
+    fun tap(c: Context, firm: Boolean) {
+        if (android.provider.Settings.System.getInt(c.contentResolver, android.provider.Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) == 0) return
+        val v = if (android.os.Build.VERSION.SDK_INT >= 31) c.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
+            else @Suppress("DEPRECATION") c.getSystemService(android.os.Vibrator::class.java)
+        if (v == null || !v.hasVibrator()) return
+        runCatching {
+            v.vibrate(
+                if (android.os.Build.VERSION.SDK_INT >= 29)
+                    android.os.VibrationEffect.createPredefined(if (firm) android.os.VibrationEffect.EFFECT_CLICK else android.os.VibrationEffect.EFFECT_TICK)
+                else android.os.VibrationEffect.createOneShot(if (firm) 18 else 10, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
             )
         }
     }

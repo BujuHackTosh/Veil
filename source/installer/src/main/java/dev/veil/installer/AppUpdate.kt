@@ -30,12 +30,16 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Updates for this phone app, from its GitHub release (tag "installer"). On opening, it asks GitHub at most every
- * 6 hours and shows a popup while a newer version exists. "Update" downloads the APK (SHA-256 checked) and hands
- * it to Android, which asks to confirm (an app from outside a store can't update itself silently).
+ * Updates for this phone app, from its GitHub release (tag "installer"). Each time the app comes to the front it
+ * asks GitHub (at most every 15 minutes) and shows a popup while a newer version exists; "Later" hides it until
+ * the app is next started. "Update" downloads the APK (SHA-256 checked) and hands it to Android, which asks to
+ * confirm (an app from outside a store can't update itself silently).
  */
 object AppUpdate {
-    private const val EVERY = 6 * 3600_000L
+    private const val EVERY = 15 * 60_000L
+
+    /** The version "Later" was tapped for (until the app's process ends). */
+    var laterFor: String? = null
 
     /** The newer version to offer (the popup shows while this is set). */
     var offer by mutableStateOf<Net.AppRelease?>(null)
@@ -57,17 +61,24 @@ object AppUpdate {
             Net.Release("installer", j.getString("u"), "veil-installer.apk", j.optString("s").ifEmpty { null }, j.optLong("z")))
     }.getOrNull()
 
-    /** When the app opens: offer a newer version (asking GitHub only when the last answer is old). */
+    private var asking by mutableStateOf(false)
+
+    /** When the app comes to the front: offer a newer version (asking GitHub only when the last answer is old). */
     fun onOpen(c: Context, scope: CoroutineScope) {
-        if (!official || offer != null) return
-        cached(c)?.takeIf { it.code > BuildConfig.VERSION_CODE }?.let { offer = it; return }
+        if (!official || offer != null || asking) return
+        cached(c)?.takeIf { it.code > BuildConfig.VERSION_CODE && it.version != laterFor }?.let { offer = it; return }
         if (System.currentTimeMillis() - prefs(c).getLong("checked", 0) < EVERY) return
+        asking = true
         scope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { Net.latestApp() }.getOrNull() } ?: return@launch
+            val r = try { withContext(Dispatchers.IO) { runCatching { Net.latestApp() }.getOrNull() } } finally { asking = false }
+            if (r == null) return@launch
             save(c, r)
-            if (r.code > BuildConfig.VERSION_CODE) offer = r
+            if (r.code > BuildConfig.VERSION_CODE && r.version != laterFor) offer = r
         }
     }
+
+    /** True while the popup is showing or about to: the TV's update popup waits for it. */
+    val busy get() = offer != null || asking
 
     /** "Check app for updates": asks GitHub now and says what it found. */
     fun checkNow(c: Context, scope: CoroutineScope) {
@@ -144,9 +155,9 @@ fun AppUpdateDialog() {
     val scope = rememberCoroutineScope()
     val p = AppUpdate.progress
     AlertDialog(
-        onDismissRequest = { if (p == null) AppUpdate.offer = null },
+        onDismissRequest = { if (p == null) { AppUpdate.laterFor = r.version; AppUpdate.offer = null } },
         containerColor = Color(0xFF1B1F27),
-        title = { Text("Veil ${r.version} is available", color = Color(0xFFE8EAED), fontWeight = FontWeight.SemiBold) },
+        title = { Text("Veil phone app ${r.version} is available",color = Color(0xFFE8EAED), fontWeight = FontWeight.SemiBold) },
         text = {
             Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
                 Text("You have ${BuildConfig.VERSION_NAME}.", color = Color(0xFF9AA3AF), fontSize = 14.sp)
@@ -170,7 +181,7 @@ fun AppUpdateDialog() {
             }
         },
         dismissButton = {
-            if (p == null) TextButton(onClick = { AppUpdate.offer = null }) { Text("Later", color = Color(0xFF9AA3AF)) }
+            if (p == null) TextButton(onClick = { AppUpdate.laterFor = r.version; AppUpdate.offer = null }) { Text("Later", color = Color(0xFF9AA3AF)) }
         },
     )
 }

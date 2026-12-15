@@ -95,9 +95,14 @@ class MainActivity : ComponentActivity() {
                     else App(ui, installer, shareLog = ::shareLog, open = open)
                 }
                 AppUpdateDialog()
-                LaunchedEffect(Unit) { AppUpdate.onOpen(this@MainActivity, lifecycleScope) }
             }
         }
+    }
+
+    /** Every time the app comes to the front: is there a newer phone app? */
+    override fun onResume() {
+        super.onResume()
+        AppUpdate.onOpen(this, lifecycleScope)
     }
 }
 
