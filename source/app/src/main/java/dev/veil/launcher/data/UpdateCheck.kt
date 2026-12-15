@@ -17,12 +17,24 @@ object UpdateCheck {
 
     /**
      * [id]: release tag or commit sha. [code]: the release's versionCode (0 for commits).
-     * [apk]/[sha256]: the release file and its checksum, for [SelfUpdate].
+     * [apk]/[sha256]: the release file and its checksum, for [SelfUpdate]. [notes]: what's new (releases only).
      */
     data class Update(
         val id: String, val time: Long, val title: String,
-        val code: Int = 0, val apk: String? = null, val sha256: String? = null,
+        val code: Int = 0, val apk: String? = null, val sha256: String? = null, val notes: String = "",
     )
+
+    /**
+     * The release notes as written for people: the text before the "Install or update" link and the SHA-256
+     * line the release workflow adds. Light markdown removed; capped so the window stays on screen.
+     */
+    fun notesOf(body: String?): String {
+        val text = body.orEmpty().replace("\r", "").lineSequence()
+            .takeWhile { !it.startsWith("Install or update") && !it.startsWith("SHA-256") }
+            .map { it.trim().removePrefix("- ").removePrefix("* ").replace("**", "").replace("`", "") }
+            .joinToString("\n").trim().replace(Regex("\n{3,}"), "\n\n")
+        return if (text.length <= 600) text else text.take(600).substringBeforeLast(' ') + "…"
+    }
 
     fun latest(): Update? = if (BuildConfig.OFFICIAL) latestRelease() else latestCommit()
 
@@ -56,6 +68,7 @@ object UpdateCheck {
             tag, time, title, versionCode,
             apk.str("browser_download_url"),
             apk.str("digest")?.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:"),
+            notesOf(r.str("body")),
         )
     }
 

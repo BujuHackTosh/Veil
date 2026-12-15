@@ -229,6 +229,7 @@
       <p class="hint" style="margin:4px 0 10px" id="weather-now">No city set</p>
       <input type="search" id="weather-q" placeholder="Search for your city" autocomplete="off">
       <div class="places" id="places"></div>
+      <div class="seg" id="unit-seg" style="margin-top:10px"><button data-v="c">Celsius</button><button data-v="f">Fahrenheit</button></div>
     </div>
   </section>
 
@@ -393,6 +394,7 @@
       seg('ambient-seg', S.ambientPhotos ? '1' : '0', v => act({ do: 'ambient', on: v === '1' }));
       $('music-card').classList.toggle('gone', !S.music.visualizer);
       seg('music-seg', S.music.style, v => act({ do: 'music', style: v }));
+      seg('unit-seg', S.fahrenheit ? 'f' : 'c', v => act({ do: 'weather.unit', on: v === 'f' }));
       $('weather-now').textContent = S.weather ? `Showing the weather for ${S.weather}` : 'No city set. Search to add the weather to Home.';
     }
 

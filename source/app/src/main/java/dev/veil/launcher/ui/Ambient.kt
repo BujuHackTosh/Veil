@@ -159,7 +159,7 @@ fun AmbientScreen(
                 Spacer(Modifier.width(14.dp))
                 Icon(weatherIcon(w), contentDescription = null, modifier = Modifier.size(22.dp), tint = Veil.Text.copy(alpha = 0.9f))
                 Spacer(Modifier.width(6.dp))
-                Text("${w.tempC}°", fontSize = 24.sp, color = Veil.Text.copy(alpha = 0.9f))
+                Text(w.degrees, fontSize = 24.sp, color = Veil.Text.copy(alpha = 0.9f))
             }
         }
         Row(

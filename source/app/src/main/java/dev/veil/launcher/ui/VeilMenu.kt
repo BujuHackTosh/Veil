@@ -245,7 +245,7 @@ private fun VeilPanel(state: LauncherState, firstItem: FocusRequester) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LauncherState.Player.entries.forEach { p ->
                     ModeChip(
-                        if (state.isInstalled(p)) p.title else "${p.title} (not installed)",
+                        if (state.isInstalled(p)) state.playerTitle(p) else "${p.title} (not installed)",
                         VeilIcons.Play, state.player == p, Modifier.weight(1f),
                     ) { state.choosePlayer(p) }
                 }
@@ -320,10 +320,14 @@ private fun VeilPanel(state: LauncherState, firstItem: FocusRequester) {
             MenuButton(
                 icon = if (w != null) weatherIcon(w) else VeilIcons.Pin2,
                 title = state.weatherPlace ?: "No location set",
-                subtitle = (w?.let { "${it.tempC}° now · " } ?: "") + "Change location",
+                subtitle = (w?.let { "${it.degrees} now · " } ?: "") + "Change location",
                 modifier = Modifier.focusRequester(weatherButton),
                 onClick = { state.weatherPicker = true },
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ModeChip("Celsius", VeilIcons.Sun, !state.fahrenheit, Modifier.weight(1f)) { state.chooseFahrenheit(false) }
+                ModeChip("Fahrenheit", VeilIcons.Sun, state.fahrenheit, Modifier.weight(1f)) { state.chooseFahrenheit(true) }
+            }
         }
 
         // Ambient slideshow
@@ -540,10 +544,12 @@ fun UpdateDialog(state: LauncherState) {
                 else "Published ${ago(u.time)}. Yours is from $yours.",
                 fontSize = 10.sp, color = Veil.Text.copy(alpha = 0.6f),
             )
-            if (u.title.isNotBlank()) {
+            // Releases: their notes ("Veil 3.0.6" as a title says nothing). Source builds: the commit message.
+            val whatsNew = u.notes.ifBlank { u.title.takeUnless { it == "Veil ${u.id.removePrefix("v")}" }.orEmpty() }
+            if (whatsNew.isNotBlank()) {
                 Spacer(Modifier.height(2.dp))
                 SectionLabel("WHAT'S NEW")
-                Text(u.title, fontSize = 12.sp, lineHeight = 17.sp)
+                Text(whatsNew, fontSize = 12.sp, lineHeight = 17.sp)
             }
             Spacer(Modifier.height(2.dp))
             val official = dev.veil.launcher.BuildConfig.OFFICIAL && u.apk != null

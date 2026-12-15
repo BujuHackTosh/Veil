@@ -196,7 +196,7 @@ fun TopBar(state: LauncherState, modifier: Modifier = Modifier) {
                 Spacer(Modifier.width(12.dp))
                 Icon(weatherIcon(w), contentDescription = null, modifier = Modifier.size(14.dp), tint = Veil.Text.copy(alpha = 0.9f))
                 Spacer(Modifier.width(4.dp))
-                Text("${w.tempC}°", fontSize = 14.sp, color = Veil.Text.copy(alpha = 0.9f))
+                Text(w.degrees, fontSize = 14.sp, color = Veil.Text.copy(alpha = 0.9f))
             }
         }
         Row(

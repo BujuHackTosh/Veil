@@ -188,7 +188,7 @@ h1{font-size:26px;letter-spacing:-.02em;margin:16px 0 8px}p{color:rgba(244,245,2
             "weather.search" -> {
                 val arr = org.json.JSONArray()
                 dev.veil.launcher.data.Weather.search(b.optString("q")).forEach {
-                    arr.put(JSONObject().put("name", it.name).put("region", it.region).put("lat", it.lat).put("lon", it.lon))
+                    arr.put(JSONObject().put("name", it.name).put("region", it.region).put("lat", it.lat).put("lon", it.lon).put("country", it.country))
                 }
                 JSONObject().put("places", arr)
             }

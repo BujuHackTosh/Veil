@@ -315,6 +315,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
             dev.veil.launcher.data.UpdateCheck.Update(
                 it, prefs.getLong("update_time", 0), prefs.getString("update_title", "").orEmpty(),
                 prefs.getInt("update_code", 0), prefs.getString("update_apk", null), prefs.getString("update_sha256", null),
+                prefs.getString("update_notes", "").orEmpty(),
             )
         },
     )
@@ -376,10 +377,8 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
             val u = withContext(Dispatchers.IO) { dev.veil.launcher.data.UpdateCheck.latest() }
             updateChecking = false
             if (u == null) { showToast("Couldn't reach GitHub. Try again in a moment"); return@launch }
-            prefs.edit().putLong("update_checked", System.currentTimeMillis()).putString("update_sha", u.id)
-                .putLong("update_time", u.time).putString("update_title", u.title).putInt("update_code", u.code)
-                .putString("update_apk", u.apk).putString("update_sha256", u.sha256).apply()
-            latestUpdate = u
+            prefs.edit().putLong("update_checked", System.currentTimeMillis()).apply()
+            saveUpdate(u)
             // Asked on purpose: show it even if it was hidden before.
             if (hiddenUpdate == u.id) { hiddenUpdate = null; prefs.edit().remove("update_hidden").apply() }
             if (availableUpdate != null) updateDialog = true
@@ -396,10 +395,15 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         prefs.edit().putLong("update_checked", now).apply()
         scope.launch {
             val u = withContext(Dispatchers.IO) { dev.veil.launcher.data.UpdateCheck.latest() } ?: return@launch
-            latestUpdate = u
-            prefs.edit().putString("update_sha", u.id).putLong("update_time", u.time).putString("update_title", u.title)
-                .putInt("update_code", u.code).putString("update_apk", u.apk).putString("update_sha256", u.sha256).apply()
+            saveUpdate(u)
         }
+    }
+
+    private fun saveUpdate(u: dev.veil.launcher.data.UpdateCheck.Update) {
+        latestUpdate = u
+        prefs.edit().putString("update_sha", u.id).putLong("update_time", u.time).putString("update_title", u.title)
+            .putInt("update_code", u.code).putString("update_apk", u.apk).putString("update_sha256", u.sha256)
+            .putString("update_notes", u.notes).apply()
     }
 
     /** Ambient's slideshow: striking photos from Wallhaven (on), or the Continue Watching artwork (off). */
@@ -437,7 +441,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         if (dnsResumeAt in 1..now && !dnsOn && !dnsBusy && dns.networkReady) changeDns(DnsAction.RESUME)
         if (weatherSource.enabled && now - lastWeather > 30 * 60_000) {
             lastWeather = now
-            scope.launch { withContext(Dispatchers.IO) { weatherSource.current() }?.let { weather = it; VeilCache.weather = it } }
+            scope.launch { withContext(Dispatchers.IO) { weatherSource.current() }?.let { weather = it; fahrenheit = it.fahrenheit; VeilCache.weather = it } }
         }
         if (NextDnsStats.enabled && now - lastWeekly > 30 * 60_000) {
             lastWeekly = now
@@ -546,8 +550,19 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         afterWeatherChange()
     }
 
+    var fahrenheit by mutableStateOf(weatherSource.fahrenheit)
+        private set
+
+    fun chooseFahrenheit(on: Boolean) {
+        weatherSource.fahrenheit = on
+        fahrenheit = on
+        weather = weather?.copy(fahrenheit = on)
+        VeilCache.weather = weather
+    }
+
     private fun afterWeatherChange() {
         weatherPlace = weatherSource.placeName
+        fahrenheit = weatherSource.fahrenheit
         weather = null
         VeilCache.weather = null
         lastWeather = 0
@@ -840,7 +855,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
             .put("user", dev.veil.launcher.data.TmdbAccount.username ?: "")
             .put("ownKey", dev.veil.launcher.data.Config.usingOwnTmdbKey))
         j.put("player", org.json.JSONObject().put("id", player.id).put("players", org.json.JSONArray().apply {
-            Player.entries.forEach { put(org.json.JSONObject().put("id", it.id).put("title", it.title).put("installed", isInstalled(it))) }
+            Player.entries.forEach { put(org.json.JSONObject().put("id", it.id).put("title", playerTitle(it)).put("installed", isInstalled(it))) }
         }))
         j.put("dns", org.json.JSONObject()
             .put("canControl", dns.canControl).put("on", dns.isOn)
@@ -851,7 +866,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         }).put("theme", theme.id)
         j.put("ambientPhotos", ambientPhotos)
         j.put("music", org.json.JSONObject().put("style", musicStyle).put("visualizer", visualizerSupported))
-        j.put("weather", weatherPlace ?: "")
+        j.put("weather", weatherPlace ?: "").put("fahrenheit", fahrenheit)
         j.put("sounds", sounds).put("seasonal", seasonal).put("updates", updateCheck)
         j.put("christmas", org.json.JSONObject()
             .put("season", dev.veil.launcher.viz.VizSettings.christmasSeason()).put("on", dev.veil.launcher.viz.VizSettings.christmas))
@@ -875,8 +890,9 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
             "theme" -> dev.veil.launcher.ui.Themes.all.firstOrNull { it.id == b.optString("id") }?.let { setTheme(it) }
             "ambient" -> if (ambientPhotos != on) toggleAmbientPhotos()
             "music" -> b.optString("style").takeIf { it == "veil" || it == "viz" }?.let { chooseMusicStyle(it) }
-            "weather.set" -> setWeatherPlace(Weather.Place(b.optString("name"), b.optString("region"), b.optDouble("lat"), b.optDouble("lon")))
+            "weather.set" -> setWeatherPlace(Weather.Place(b.optString("name"), b.optString("region"), b.optDouble("lat"), b.optDouble("lon"), b.optString("country")))
             "weather.clear" -> resetWeatherPlace()
+            "weather.unit" -> chooseFahrenheit(on)
             "sounds" -> if (sounds != on) toggleSounds()
             "seasonal" -> if (seasonal != on) toggleSeasonal()
             "updates" -> if (updateCheck != on) toggleUpdateCheck()
@@ -922,12 +938,54 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         private set
 
     fun isInstalled(p: Player): Boolean =
-        runCatching { context.packageManager.getPackageInfo(p.pkg, 0); true }.getOrDefault(false)
+        if (p == Player.NUVIO) nuvioApps().isNotEmpty()
+        else runCatching { context.packageManager.getPackageInfo(p.pkg, 0); true }.getOrDefault(false)
 
     fun choosePlayer(p: Player) {
         if (!isInstalled(p)) { dev.veil.launcher.ui.Sfx.error(); showToast("${p.title} isn't installed on this TV"); return }
+        // Nuvio picked again with several Nuvio builds installed: switch to the next one.
+        if (p == Player.NUVIO && player == p) {
+            val apps = nuvioApps()
+            if (apps.size > 1) {
+                val next = apps[(apps.indexOfFirst { it.pkg == nuvioApp()?.pkg } + 1) % apps.size]
+                nuvioPkg = next.pkg
+                prefs.edit().putString("nuvio_pkg", next.pkg).apply()
+                showToast("Shows open in ${next.label}")
+            }
+        }
         player = p
         prefs.edit().putString("player", p.id).apply()
+    }
+
+    // ---- Nuvio and its forks ----
+    // Forks usually only rename the package (applicationId) and keep the code, so they take the same extras.
+
+    data class NuvioApp(val pkg: String, val activity: String, val label: String)
+
+    /** The Nuvio build chosen by pressing the Nuvio chip again (only matters when several are installed). */
+    var nuvioPkg by mutableStateOf(prefs.getString("nuvio_pkg", null))
+        private set
+
+    /** Installed Nuvio builds, the official one first: anything launchable named "nuvio" or built from Nuvio's code. */
+    fun nuvioApps(): List<NuvioApp> {
+        val pm = context.packageManager
+        return listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)
+            .flatMap { pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(it), 0) }
+            .mapNotNull { it.activityInfo }
+            .filter { it.packageName.contains("nuvio", ignoreCase = true) || it.name.startsWith("$NUVIO.") }
+            .distinctBy { it.packageName }
+            .map { NuvioApp(it.packageName, it.name, it.loadLabel(pm).toString()) }
+            .sortedBy { if (it.pkg == NUVIO) 0 else 1 }
+    }
+
+    /** The chosen Nuvio build, or the first one installed. */
+    fun nuvioApp(): NuvioApp? = nuvioApps().let { apps -> apps.firstOrNull { it.pkg == nuvioPkg } ?: apps.firstOrNull() }
+
+    /** Chip label: just "Nuvio", unless several builds are installed. */
+    fun playerTitle(p: Player): String {
+        if (p != Player.NUVIO) return p.title
+        val apps = nuvioApps()
+        return if (apps.size > 1) nuvioApp()?.let { "Nuvio · ${it.label}" } ?: p.title else p.title
     }
 
     /** The chosen player, or another supported one if it was uninstalled. */
@@ -957,8 +1015,19 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
 
     /** Opens the item straight into Nuvio's stream picker, the same way Nuvio's own Watch Next cards do. */
     private fun openInNuvio(item: WatchItem) {
+        val app = nuvioApp()
+        val pkg = app?.pkg ?: NUVIO
+        // Nuvio's MainActivity takes the extras; a fork keeps its class name under its new package.
+        if (!startNuvio(item, pkg, "$NUVIO.MainActivity") && (app == null || !startNuvio(item, pkg, app.activity))) {
+            context.packageManager.getLeanbackLaunchIntentForPackage(pkg)?.let {
+                start(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+    }
+
+    private fun startNuvio(item: WatchItem, pkg: String, activity: String): Boolean {
         val i = Intent(Intent.ACTION_MAIN)
-            .setClassName(NUVIO, "$NUVIO.MainActivity")
+            .setClassName(pkg, activity)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val imdb = item.imdb
         if (imdb != null) {
@@ -976,11 +1045,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
             item.thumb?.let { i.putExtra("backdrop", it) }
             item.logo?.let { i.putExtra("logo", it) }
         }
-        if (!start(i)) {
-            context.packageManager.getLeanbackLaunchIntentForPackage(NUVIO)?.let {
-                start(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
-        }
+        return start(i)
     }
 
     private fun start(intent: Intent): Boolean = try {
