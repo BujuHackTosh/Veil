@@ -12,8 +12,9 @@ class UpdateNotesTest {
         assertEquals("Ad blocking always comes back after a pause.\nSign-ins no longer get lost.", UpdateCheck.notesOf(body))
     }
 
-    @Test fun stripsLightMarkdown() {
-        assertEquals("New: °F and `forks`".replace("`", ""), UpdateCheck.notesOf("- **New:** °F and `forks`"))
+    @Test fun listItemsBecomeBulletLines() {
+        val body = "- Weather can show **Fahrenheit**.\n- Covers follow `Spotify`.\n\nInstall or update: https://example.org/\n"
+        assertEquals("• Weather can show Fahrenheit.\n• Covers follow Spotify.", UpdateCheck.notesOf(body))
     }
 
     @Test fun emptyAndLong() {

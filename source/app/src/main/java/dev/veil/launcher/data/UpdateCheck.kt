@@ -26,12 +26,15 @@ object UpdateCheck {
 
     /**
      * The release notes as written for people: the text before the "Install or update" link and the SHA-256
-     * line the release workflow adds. Light markdown removed; capped so the window stays on screen.
+     * line the release workflow adds. Notes are a short "- " list: each item becomes a "• " line. Light
+     * markdown removed; capped so the window stays on screen.
      */
     fun notesOf(body: String?): String {
         val text = body.orEmpty().replace("\r", "").lineSequence()
             .takeWhile { !it.startsWith("Install or update") && !it.startsWith("SHA-256") }
-            .map { it.trim().removePrefix("- ").removePrefix("* ").replace("**", "").replace("`", "") }
+            .map { it.trim() }
+            .map { if (it.startsWith("- ") || it.startsWith("* ")) "• " + it.drop(2).trim() else it }
+            .map { it.replace("**", "").replace("`", "") }
             .joinToString("\n").trim().replace(Regex("\n{3,}"), "\n\n")
         return if (text.length <= 600) text else text.take(600).substringBeforeLast(' ') + "…"
     }
