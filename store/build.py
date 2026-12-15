@@ -54,10 +54,11 @@ def certs(apk):
     out = subprocess.run([APKSIGNER, "verify", "--print-certs", apk], capture_output=True, text=True, shell=os.name == "nt")
     if out.returncode != 0:
         raise ValueError("signature does not verify")
-    found = re.findall(r"^Signer\b[^\n]*?certificate SHA-256 digest: ([0-9a-f]{64})\s*$", out.stdout, re.M)
+    # Older apksigner: "Signer #1 certificate SHA-256 digest: …"; build-tools 37+: "V2 Signer: certificate …".
+    found = re.findall(r"^(?:V[\d.]+ )?Signer\b[^\n]*?certificate SHA-256 digest: ([0-9a-f]{64})\s*$", out.stdout, re.M)
     if not found:
         print(out.stdout[:600] + out.stderr[:300], flush=True)
-    return found
+    return list(dict.fromkeys(found))
 
 
 def badging(apk):
@@ -120,7 +121,7 @@ def build_app(a, prev, tmp):
         if digest and got != digest:
             raise ValueError(f"{abi}: SHA-256 differs from GitHub's")
         signers = certs(apk)
-        if signers[:1] != [a["cert"]]:
+        if a["cert"] not in signers:
             raise ValueError(f"{abi}: signed with another key ({', '.join(signers) or 'none'})")
         info = badging(apk)
         os.remove(apk)
