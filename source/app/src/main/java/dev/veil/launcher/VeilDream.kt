@@ -121,8 +121,13 @@ class VeilDream : DreamService(), LifecycleOwner, SavedStateRegistryOwner {
             seasonal = remember { ctx.getSharedPreferences("veil", MODE_PRIVATE).getBoolean("seasonal", true) },
             lyrics = remember { ctx.getSharedPreferences("veil", MODE_PRIVATE).getBoolean("lyrics_music", true) },
             // The pool the launcher keeps up to date (Veil runs as Home, so it has filled it by now).
+            mine = remember {
+                if (ctx.getSharedPreferences("veil", MODE_PRIVATE).getBoolean("ambient_photos", true)) dev.veil.launcher.data.MyPhotos.urls(ctx)
+                else emptyList()
+            },
             photos = remember {
-                if (ctx.getSharedPreferences("veil", MODE_PRIVATE).getBoolean("ambient_photos", true))
+                val only = dev.veil.launcher.data.MyPhotos.onlyMine(ctx) && dev.veil.launcher.data.MyPhotos.ids(ctx).isNotEmpty()
+                if (!only && ctx.getSharedPreferences("veil", MODE_PRIVATE).getBoolean("ambient_photos", true))
                     dev.veil.launcher.data.Wallhaven(ctx).photos() else emptyList()
             },
             visualizer = remember {

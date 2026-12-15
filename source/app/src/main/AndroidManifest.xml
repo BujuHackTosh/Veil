@@ -84,6 +84,7 @@
                 <action android:name="dev.veil.launcher.IMPORT_SETTINGS" />
                 <action android:name="dev.veil.launcher.SETUP_URL" />
                 <action android:name="dev.veil.launcher.OPEN_SETUP" />
+                <action android:name="dev.veil.launcher.PAIR_COMPANION" />
             </intent-filter>
         </receiver>
 

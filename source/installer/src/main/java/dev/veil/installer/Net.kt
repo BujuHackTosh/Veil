@@ -50,6 +50,27 @@ object Net {
         )
     }
 
+    /** This phone app's own release (the fixed tag "installer"), for its update check. */
+    class AppRelease(val version: String, val code: Int, val notes: String, val apk: Release)
+
+    fun latestApp(): AppRelease {
+        val rel = JSONObject(getText("https://api.github.com/repos/$REPO/releases/tags/installer"))
+        val name = rel.optString("name")
+        val (a, b, c) = Regex("""(\d+)\.(\d+)\.(\d+)""").find(name)?.destructured ?: throw java.io.IOException("No version in \"$name\"")
+        val assets = rel.optJSONArray("assets") ?: JSONArray()
+        val apk = (0 until assets.length()).map { assets.getJSONObject(it) }.firstOrNull { it.optString("name") == "veil-installer.apk" }
+            ?: throw java.io.IOException("The release has no APK file.")
+        val body = rel.optString("body")
+        val sha = apk.optString("digest").takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")
+            ?: Regex("""SHA-256 of veil-installer\.apk: `([0-9a-f]{64})`""").find(body)?.groupValues?.get(1)
+        return AppRelease(
+            "$a.$b.$c", a.toInt() * 10_000 + b.toInt() * 100 + c.toInt(),
+            // The notes are the part before the fixed text the release workflow adds.
+            body.substringBefore("\n\nThe Android phone app").trim().take(600),
+            Release("installer", apk.getString("browser_download_url"), "veil-installer.apk", sha, apk.optLong("size")),
+        )
+    }
+
     /** Downloads to [file] with [progress] 0..1; checks the SHA-256 when GitHub lists one. */
     fun download(rel: Release, file: File, progress: (Float) -> Unit) {
         // GitHub redirects release downloads to its storage; follow it (HttpURLConnection won't across hosts).

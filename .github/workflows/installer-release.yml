@@ -1,4 +1,4 @@
-# Builds Veil Installer, the Android phone app that installs Veil on a TV over Wi-Fi (source/installer),
+# Builds the Veil phone app (source/installer): the phone companion for Veil, which also installs Veil on a TV over Wi-Fi,
 # signs it with Veil's release key and publishes it on the GitHub Release tagged "installer". Its download
 # link never changes:
 #   https://github.com/trbrnt/Veil/releases/download/installer/veil-installer.apk
@@ -68,10 +68,10 @@ jobs:
           NOTES: ${{ inputs.notes }}
         run: |
           {
-            echo "${NOTES:-Veil Installer $V}"
+            echo "${NOTES:-Veil phone app $V}"
             echo
-            echo "The Android phone app that installs Veil on your TV over Wi-Fi: no computer needed."
-            echo "Open this page on an Android phone on the same Wi-Fi as the TV and install **veil-installer.apk**."
+            echo "The Android phone app for Veil: your phone companion for the TV (remote and typing, what's playing, search, Share to TV, settings) and the easiest way to install Veil, over Wi-Fi with no computer."
+            echo "Open this page on an Android phone on the same Wi-Fi as the TV and install **veil-installer.apk**. After that, the app updates itself."
             echo "Step by step: https://trbrnt.github.io/Veil/#install"
             echo
             echo "SHA-256 of veil-installer.apk: \`$(cut -d' ' -f1 dist/veil-installer.apk.sha256)\`"
@@ -92,8 +92,8 @@ jobs:
               [ -n "$id" ] && gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$id" -f name="${f/veil-installer/veil-installer-$OLD}" > /dev/null
             done
             gh release upload installer dist/veil-installer.apk dist/veil-installer.apk.sha256
-            gh release edit installer --title "Veil Installer $V (Android phone app)" --notes-file notes.md --latest=false
+            gh release edit installer --title "Veil phone app $V (Android)" --notes-file notes.md --latest=false
           else
             gh release create installer dist/veil-installer.apk dist/veil-installer.apk.sha256 \
-              --title "Veil Installer $V (Android phone app)" --notes-file notes.md --target "$GITHUB_SHA" --latest=false
+              --title "Veil phone app $V (Android)" --notes-file notes.md --target "$GITHUB_SHA" --latest=false
           fi

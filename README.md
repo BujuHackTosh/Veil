@@ -4,7 +4,7 @@
 
 # Veil
 
-**A calm, private home screen for Google TV and Android TV.**<br>
+**A calm, private home screen for Google TV and Android TV, with a phone companion.**<br>
 Big artwork, what you're watching, your apps. No ads, no "recommended for you", no tracking.
 
 [![Latest release](https://img.shields.io/github/v/release/trbrnt/Veil?include_prereleases&sort=semver&filter=v*&label=release&color=D9FF6B&labelColor=15171C&style=flat-square)](https://github.com/trbrnt/Veil/releases)
@@ -12,7 +12,7 @@ Big artwork, what you're watching, your apps. No ads, no "recommended for you", 
 [![Android TV 9+](https://img.shields.io/badge/Android_TV-9%2B-D9FF6B?labelColor=15171C&style=flat-square)](#install)
 [![Downloads](https://img.shields.io/github/downloads/trbrnt/Veil/total?label=downloads&color=D9FF6B&labelColor=15171C&style=flat-square)](https://github.com/trbrnt/Veil/releases)
 
-[**Website**](https://trbrnt.github.io/Veil/) &nbsp;·&nbsp; [**Install**](#install) &nbsp;·&nbsp; [Features](#features) &nbsp;·&nbsp; [Privacy](#privacy) &nbsp;·&nbsp; [Releases](https://github.com/trbrnt/Veil/releases)
+[**Website**](https://trbrnt.github.io/Veil/) &nbsp;·&nbsp; [**Install**](#install) &nbsp;·&nbsp; [Features](#features) &nbsp;·&nbsp; [Phone companion](#phone-companion) &nbsp;·&nbsp; [Privacy](#privacy) &nbsp;·&nbsp; [Releases](https://github.com/trbrnt/Veil/releases)
 
 <br>
 
@@ -27,18 +27,18 @@ Big artwork, what you're watching, your apps. No ads, no "recommended for you", 
 > [!NOTE]
 > Veil is made and tested on the Google TV Streamer; reports from other TVs are very welcome in [Issues](https://github.com/trbrnt/Veil/issues).
 
-<img src="assets/installer-app.png" align="right" width="290" alt="The Veil Installer app on a phone, installing Veil on a TV: paired, connected, downloaded with the checksum verified, the TV's settings saved">
+<img src="assets/installer-app.png" align="right" width="290" alt="The Veil app on a phone, installing Veil on a TV: paired, connected, downloaded with the checksum verified, the TV's settings saved">
 
-**Install it from your Android phone.** No computer, no cables, no keys: the **Veil Installer** app does everything over Wi-Fi.
+**Install it from your Android phone.** No computer, no cables, no keys: the **Veil** phone app does everything over Wi-Fi, and stays on as your [phone companion](#phone-companion) afterwards.
 
-<a href="https://github.com/trbrnt/Veil/releases/download/installer/veil-installer.apk"><img src="assets/download-installer.svg" alt="Download Veil Installer" height="54"></a><br>
-<sub>Android app (APK) · free · open source ([`source/installer`](source/installer))</sub>
+<a href="https://github.com/trbrnt/Veil/releases/download/installer/veil-installer.apk"><img src="assets/download-installer.svg" alt="Download the Veil app" height="54"></a><br>
+<sub>Android app (APK) · free · open source ([`source/installer`](source/installer)) · always the latest version</sub>
 
 1. **Turn on Developer options on the TV.** Settings › System › About, click *Build* 7 times. Then Developer options › **Wireless debugging** › *Pair device with pairing code*.
 2. **Open the app and type the code.** It finds the TV by itself, saves its settings so everything can be undone, and installs the latest [release](https://github.com/trbrnt/Veil/releases) with its checksum verified. About two minutes.
-3. **Set up Veil, right in the app.** Pick your tracker, ad blocking, weather and theme. From then on Veil **updates itself**.
+3. **Set up Veil, right in the app.** Pick your tracker, ad blocking, weather and theme. From then on Veil **updates itself**, and so does the app.
 
-<sub>Your phone may ask you to allow installing apps from your browser first. To remove Veil later, open the app again and choose **Remove Veil**: it puts back the TV's own home screen, screensaver and settings.</sub>
+<sub>Your phone may ask you to allow installing apps from your browser first. To remove Veil later, open the app, tap the gear and choose **Remove Veil**: it puts back the TV's own home screen, screensaver and settings.</sub>
 
 <br clear="right">
 
@@ -117,12 +117,32 @@ To remove Veil, run the same command and choose **Remove Veil**. The scripts are
 
 <br>
 
+## Phone companion
+
+<img src="assets/companion.png" alt="The Veil phone companion: a remote with a D-pad and typing, search that opens titles on the TV, and the More menu with settings, ad blocking, sleep timer, music, photos, guests, backup and updates" width="100%">
+
+Your phone becomes a second screen for the TV. On the TV, open the **Veil menu → Phone companion** and scan the code (or type its 6-digit code in the Veil app). It works on **any phone**, iPhone included, in the browser; on Android the **Veil app** opens straight to it.
+
+| | |
+|---|---|
+| **Playing** | Artwork, play/pause, skip, seek and TV volume for whatever is playing, in any app. Synced lyrics for songs |
+| **Watch** | Your Continue Watching. Tap to play on the TV, mark watched or remove |
+| **Remote** | A smooth D-pad, Back, Home and Ambient, and **typing into the TV's search fields** from your phone's keyboard. Open any app on the TV |
+| **Search** | Find a movie or show and play it, or open its page, in Nuvio or Stremio |
+| **Share to TV** | Share an IMDb, TMDB, Trakt or Letterboxd link from any app on Android and it opens on the TV |
+| **More** | All of Veil's settings, ad blocking (pause, stats), a sleep timer, music & visualizer, **your own photos** in Ambient, guest invites, backup & restore, updates |
+
+**Stays at home.** The phone talks straight to the TV over your Wi-Fi: no cloud, no account, no Veil server. The TV only answers devices on your home network, and only phones you paired. Guests get a time-limited invite with just the remote, what's playing and search; "Forget phones" on the TV signs every phone out.
+
+<br>
+
 ## Privacy
 
 - **No accounts, analytics, ads or Veil servers.** The TV talks to each service directly over HTTPS.
 - **Your tracker login stays on the TV**, in Veil's private storage, excluded from Android backups.
 - **Ad blocking is off until you turn it on.** It uses Android's built-in Private DNS, so it covers every app.
 - **Nothing on the TV's system is removed.** Google's own home screen stays installed.
+- **The phone companion stays on your Wi-Fi.** Paired phones get a key the TV keeps only as a fingerprint; your photos are stored on the TV only, with location and camera details removed.
 - **Install reports are opt-in and anonymous.** The installer (app or script) asks before sending one; Veil itself never does.
 
 <details>
@@ -137,7 +157,8 @@ To remove Veil, run the same command and choose **Remove Veil**. The scripts are
 | **LRCLIB** | The song currently playing (title, artist, album, length), for lyrics |
 | **Wallhaven** | Plain searches like "Iceland" or "storm clouds", for the Ambient photos. Nothing about you. Switch Ambient to Continue Watching to stop it |
 | **NextDNS API** | Your blocked-tracker stats, if you use NextDNS |
-| **GitHub** | Once a day, checks for a newer Veil. Nothing about you. Can be switched off in the Veil menu |
+| **GitHub** | Once a day, checks for a newer Veil. Nothing about you. Can be switched off in the Veil menu. The Veil phone app checks for its own updates the same way |
+| **Your phone** (companion) | Only over your home Wi-Fi, only paired phones. Posters in the phone's search load from TMDB's image server |
 
 </details>
 
@@ -166,7 +187,7 @@ A TV can't ask for these with a pop-up, so the installer grants them over ADB.
 
 | Permission | What it's for | What it does **not** do |
 |---|---|---|
-| Home screen + Home-button helper (accessibility) | Makes the remote's Home button open Veil | Sees only the Home key and which app is in front. Can't read the screen or other keys |
+| Home screen + Home-button helper (accessibility) | Makes the remote's Home button open Veil. For the phone companion: the D-pad, Back, and typing into the text field you're on | Sees only the Home key and which app is in front. Reads only the focused text field, and only when you type from your phone (never password fields). Nothing else on screen, no other keys |
 | Notification access | "Now playing" (song, artist, cover) from media apps | Ignores the contents of your notifications |
 | Audio (RECORD_AUDIO) | The visualizer reads the TV's **output** loudness | No microphone. Nothing is recorded, stored or sent |
 | Secure settings | Turns Private DNS blocking on and off; keeps the Home helper on | Nothing else |
@@ -217,9 +238,10 @@ A build from source is signed with your own key, so it can't take official updat
 - Watch progress from [Trakt](https://trakt.tv), [Simkl](https://simkl.com), [MDBList](https://mdblist.com) or [WeTrakr](https://wetrakr.com). *Veil uses Trakt but is not endorsed or certified by Trakt.* The four services' icons are shown on the Connect screen only to identify them.
 - Lyrics from [LRCLIB](https://lrclib.net), weather from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
 - Ambient photos from [Wallhaven](https://wallhaven.cc), shown straight from its servers and never stored in this repo. They belong to their photographers; Veil keeps only real photos (checked by their tags) from the SFW, General category.
-- The phone installer talks to the TV with [libadb-android](https://github.com/MuntashirAkon/libadb-android) (GPL-3.0-or-later or Apache-2.0), [Conscrypt](https://github.com/google/conscrypt) (Apache-2.0) and [Bouncy Castle](https://www.bouncycastle.org) (MIT-style license).
+- QR codes are made on the TV with [ZXing](https://github.com/zxing/zxing) (Apache-2.0).
+- The Veil phone app installs Veil over wireless debugging with [libadb-android](https://github.com/MuntashirAkon/libadb-android) (GPL-3.0-or-later or Apache-2.0), [Conscrypt](https://github.com/google/conscrypt) (Apache-2.0) and [Bouncy Castle](https://www.bouncycastle.org) (MIT-style license).
 - [Manrope](https://github.com/sharanda/manrope) font, SIL Open Font License 1.1 ([`licenses/OFL-Manrope.txt`](licenses/OFL-Manrope.txt)).
-- Google TV and Android TV are trademarks of Google LLC. NextDNS, Trakt, Simkl, MDBList, WeTrakr, TMDB, Wallhaven, Spotify, Nuvio and Stremio are trademarks of their owners. Veil isn't affiliated with any of them.
+- Google TV and Android TV are trademarks of Google LLC. NextDNS, Trakt, Simkl, MDBList, WeTrakr, TMDB, Wallhaven, IMDb, Letterboxd, Spotify, Nuvio and Stremio are trademarks of their owners. Veil isn't affiliated with any of them.
 
 </details>
 

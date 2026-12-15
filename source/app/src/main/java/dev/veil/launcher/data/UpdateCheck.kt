@@ -57,9 +57,10 @@ object UpdateCheck {
         }.getOrNull() ?: return null
         if (code != 200) return null
         val all = runCatching { JSONArray(text) }.getOrNull() ?: return null
-        val r = (0 until all.length()).map { all.getJSONObject(it) }
+        val releases = (0 until all.length()).map { all.getJSONObject(it) }
             .filter { !it.optBoolean("draft") && codeOf(it.optString("tag_name")) != null }
-            .maxByOrNull { codeOf(it.optString("tag_name"))!! } ?: return null
+            .sortedByDescending { codeOf(it.optString("tag_name"))!! }
+        val r = releases.firstOrNull() ?: return null
         val tag = r.str("tag_name") ?: return null
         val versionCode = codeOf(tag) ?: return null
         val assets = r.optJSONArray("assets") ?: return null
@@ -71,9 +72,32 @@ object UpdateCheck {
             tag, time, title, versionCode,
             apk.str("browser_download_url"),
             apk.str("digest")?.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:"),
-            notesOf(r.str("body")),
+            allNotes(releases.filter { codeOf(it.optString("tag_name"))!! > BuildConfig.VERSION_CODE }.ifEmpty { listOf(r) }),
         )
     }
+
+    /** A line holding only this marks a version's heading in [allNotes] (the update window shows it in bold). */
+    const val HEADING = "## "
+
+    /**
+     * What's new in every version since this one, newest first, each under its version number (just the notes
+     * when there's one). The oldest are left out past [MAX_ALL] characters, so the window stays on screen.
+     */
+    fun allNotes(newer: List<JSONObject>): String {
+        val parts = newer.map { it.optString("tag_name").removePrefix("v") to notesOf(it.str("body")) }.filter { it.second.isNotBlank() }
+        if (parts.size <= 1) return parts.firstOrNull()?.second.orEmpty()
+        val sb = StringBuilder()
+        var shown = 0
+        for ((v, n) in parts) {
+            val block = "$HEADING$v\n$n"
+            if (shown > 0 && sb.length + block.length > MAX_ALL) break
+            if (sb.isNotEmpty()) sb.append("\n\n")
+            sb.append(block); shown++
+        }
+        if (shown < parts.size) sb.append("\n\nAnd ${parts.size - shown} earlier update${if (parts.size - shown > 1) "s" else ""}: see trbrnt.github.io/Veil")
+        return sb.toString()
+    }
+    private const val MAX_ALL = 1_100
 
     private fun latestCommit(): Update? {
         val (code, text) = runCatching {

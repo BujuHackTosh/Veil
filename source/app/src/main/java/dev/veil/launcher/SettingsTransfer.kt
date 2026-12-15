@@ -41,6 +41,12 @@ class SettingsTransfer : BroadcastReceiver() {
                     context.getSharedPreferences("config", Context.MODE_PRIVATE).edit().putBoolean("open_setup", true).commit()
                     resultData = "ok"
                 }
+                // Pairs a computer (or a test) with the phone companion over ADB: the token comes back as the result.
+                PAIR_COMPANION -> {
+                    dev.veil.launcher.companion.Phones.init(context)
+                    val (_, token) = dev.veil.launcher.companion.Phones.add(intent.getStringExtra("name") ?: "Computer")
+                    resultData = token
+                }
                 // The phone setup address while the setup screen is open (the installer shows it as a QR code).
                 SETUP_URL -> {
                     resultData = dev.veil.launcher.setup.SetupServer.current?.url ?: return
@@ -51,7 +57,7 @@ class SettingsTransfer : BroadcastReceiver() {
         }.onFailure { Log.w("VeilSettings", "transfer failed", it); resultCode = 0 }
     }
 
-    private fun export(context: Context): JSONObject {
+    internal fun export(context: Context): JSONObject {
         val root = JSONObject().put("veilSettings", 1)
         for (file in FILES) {
             val prefs = context.getSharedPreferences(file, Context.MODE_PRIVATE)
@@ -88,7 +94,7 @@ class SettingsTransfer : BroadcastReceiver() {
         return root
     }
 
-    private fun import(context: Context, root: JSONObject) {
+    internal fun import(context: Context, root: JSONObject, reopenSetup: Boolean = true) {
         for (file in FILES) {
             val o = root.optJSONObject(file) ?: continue
             val e = context.getSharedPreferences(file, Context.MODE_PRIVATE).edit()
@@ -107,7 +113,7 @@ class SettingsTransfer : BroadcastReceiver() {
             e.commit()
         }
         // Open on the phone setup, with everything already filled in, to reconnect the sign-ins.
-        context.getSharedPreferences("config", Context.MODE_PRIVATE).edit().putBoolean("setup_done", false).commit()
+        if (reopenSetup) context.getSharedPreferences("config", Context.MODE_PRIVATE).edit().putBoolean("setup_done", false).commit()
     }
 
     private companion object {
@@ -115,6 +121,7 @@ class SettingsTransfer : BroadcastReceiver() {
         const val IMPORT = "dev.veil.launcher.IMPORT_SETTINGS"
         const val SETUP_URL = "dev.veil.launcher.SETUP_URL"
         const val OPEN_SETUP = "dev.veil.launcher.OPEN_SETUP"
+        const val PAIR_COMPANION = "dev.veil.launcher.PAIR_COMPANION"
         /** Settings only. Never: auth_* / trakt (sign-in tokens), caches, the photo pool. */
         val FILES = listOf("veil", "config", "viz", "weather", "trakt_app")
         private val SECRET = Regex("token|access|refresh|session|secret|password", RegexOption.IGNORE_CASE)

@@ -279,35 +279,51 @@
 <script>
 (() => {
   const K = new URLSearchParams(location.search).get('k') || '';
-  const steps = [...document.querySelectorAll('.step')].map(s => s.dataset.step).filter(s => s !== 'finished');
+  // Opened from the phone companion (Settings): the same steps, with the paired phone's key, no welcome, and
+  // Finish / Close go back to the companion.
+  const COMP = location.pathname.startsWith('/setup');
+  const CK = (() => { try { return localStorage.getItem('veil.companion') || ''; } catch (_) { return ''; } })();
+  const STEP_KEY = COMP ? 'veil-step-c' : 'veil-step';
+  if (COMP) {
+    const d = document.querySelector('[data-step="done"]');
+    d.querySelector('.eyebrow').textContent = 'Settings';
+    d.querySelector('h1').textContent = 'All set';
+    d.querySelector('.lead').textContent = 'Here\u2019s what\u2019s set on the TV. Tap Done to go back to the companion.';
+    d.querySelector('.hint').remove();
+  }
+  const steps = [...document.querySelectorAll('.step')].map(s => s.dataset.step).filter(s => s !== 'finished' && !(COMP && s === 'welcome'));
   let finished = false, poll;
   const $ = id => document.getElementById(id);
   let S = null, step = 0, busy = false;
 
   // Resume where you were (e.g. after coming back from TMDB).
-  const saved = sessionStorage.getItem('veil-step');
+  const saved = sessionStorage.getItem(STEP_KEY);
   if (location.hash.startsWith('#tmdb')) step = steps.indexOf('tmdb');
   else if (saved) step = Math.max(0, steps.indexOf(saved));
 
   async function api(path, body) {
-    const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'X-Veil-Key': K, 'Content-Type': 'application/json' },
+    const r = await fetch(COMP ? '/setup' + path : path, { method: body ? 'POST' : 'GET',
+      headers: COMP ? { Authorization: 'Bearer ' + CK, 'Content-Type': 'application/json' } : { 'X-Veil-Key': K, 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined });
     if (r.status === 403) throw new Error('This link has expired. Scan the code on the TV again.');
+    if (r.status === 401) { location.href = '/'; throw new Error('Not paired'); }
     return r.json();
   }
   const act = (o) => api('/api/do', o).then(r => { refresh(); return r; });
 
   function show() {
-    document.querySelectorAll('.step').forEach((s, i) => s.classList.toggle('on', i === step));
+    document.querySelectorAll('.step').forEach(s => s.classList.toggle('on', s.dataset.step === steps[step]));
     $('progress').innerHTML = steps.map((_, i) => `<span class="${i <= step ? 'on' : ''}"></span>`).join('');
-    $('back').classList.toggle('gone', step === 0);
-    $('next').textContent = step === 0 ? 'Get started' : step === steps.length - 1 ? 'Finish' : 'Continue';
-    sessionStorage.setItem('veil-step', steps[step]);
+    $('back').classList.toggle('gone', step === 0 && !COMP);
+    $('back').textContent = COMP && step === 0 ? 'Close' : 'Back';
+    $('next').textContent = step === 0 && !COMP ? 'Get started' : step === steps.length - 1 ? (COMP ? 'Done' : 'Finish') : 'Continue';
+    sessionStorage.setItem(STEP_KEY, steps[step]);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     render();
   }
   $('next').onclick = async () => {
     if (step < steps.length - 1) { step++; show(); return; }
+    if (COMP) { sessionStorage.removeItem(STEP_KEY); location.href = '/'; return; }
     $('next').disabled = true;
     // The TV closes its setup screen (and this page's server) when it gets "done": stop asking it.
     finished = true; clearInterval(poll);
@@ -318,7 +334,7 @@
     document.querySelector('footer').classList.add('gone');
     window.scrollTo({ top: 0 });
   };
-  $('back').onclick = () => { if (step > 0) { step--; show(); } };
+  $('back').onclick = () => { if (step > 0) { step--; show(); } else if (COMP) { sessionStorage.removeItem(STEP_KEY); location.href = '/'; } };
 
   async function refresh() {
     if (finished) return;

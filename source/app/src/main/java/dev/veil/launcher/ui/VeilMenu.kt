@@ -56,6 +56,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -340,6 +341,13 @@ private fun VeilPanel(state: LauncherState, firstItem: FocusRequester) {
                 else "Artwork of what you're watching",
                 onClick = state::toggleAmbientPhotos,
             )
+            // Your own photos (added from the phone companion's Photos tab) take turns with the others.
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val mine = androidx.compose.runtime.remember(dev.veil.launcher.data.MyPhotos.version) { dev.veil.launcher.data.MyPhotos.ids(ctx).size }
+            if (mine > 0) Text(
+                "Plus $mine of your own photo${if (mine == 1) "" else "s"}, added from your phone",
+                fontSize = 9.sp, color = Veil.Text.copy(alpha = 0.55f),
+            )
         }
 
         // Seasonal touches
@@ -367,6 +375,14 @@ private fun VeilPanel(state: LauncherState, firstItem: FocusRequester) {
                 title = "Set up from your phone",
                 subtitle = "Tracker, TMDB, ad blocking, theme… on your phone, over your Wi-Fi",
                 onClick = state::openSetup,
+            )
+            MenuButton(
+                icon = VeilIcons.Phone,
+                title = "Phone companion",
+                subtitle = dev.veil.launcher.companion.Phones.list.size.let {
+                    if (it == 0) "Pair your phone to use it with Veil" else "$it phone${if (it == 1) "" else "s"} paired · pair another or forget them"
+                },
+                onClick = state::openCompanion,
             )
             val g = dev.veil.launcher.data.Config.graphics
             MenuButton(
@@ -408,7 +424,7 @@ private fun VeilPanel(state: LauncherState, firstItem: FocusRequester) {
 }
 
 /** "today", "yesterday", "3 days ago", "2 weeks ago". */
-private fun ago(time: Long): String {
+internal fun ago(time: Long): String {
     val days = ((System.currentTimeMillis() - time) / 86_400_000L).coerceAtLeast(0)
     return when {
         days == 0L -> "today"
@@ -532,10 +548,11 @@ fun UpdateDialog(state: LauncherState) {
     val yours = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy")
         .format(java.time.Instant.ofEpochSecond(dev.veil.launcher.BuildConfig.SOURCE_TIME).atZone(java.time.ZoneId.systemDefault()))
     Dialog(onDismissRequest = { Sfx.back(); close() }) {
+        val several = u.notes.contains(dev.veil.launcher.data.UpdateCheck.HEADING)
         Column(
-            Modifier.width(400.dp).clip(RoundedCornerShape(20.dp)).background(Veil.Sheet)
+            Modifier.width(if (several) 470.dp else 400.dp).clip(RoundedCornerShape(20.dp)).background(Veil.Sheet)
                 .border(1.dp, Veil.Line, RoundedCornerShape(20.dp)).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(if (several) 8.dp else 10.dp),
         ) {
             Text("UPDATE AVAILABLE", fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = Veil.Accent)
             Text("A newer Veil is out", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
@@ -548,9 +565,24 @@ fun UpdateDialog(state: LauncherState) {
             val whatsNew = u.notes.ifBlank { u.title.takeUnless { it == "Veil ${u.id.removePrefix("v")}" }.orEmpty() }
             if (whatsNew.isNotBlank()) {
                 Spacer(Modifier.height(2.dp))
-                SectionLabel("WHAT'S NEW")
-                Text(whatsNew, fontSize = 12.sp, lineHeight = 17.sp)
+                SectionLabel(if (several) "WHAT'S NEW SINCE YOUR VERSION" else "WHAT'S NEW")
+                // Several versions: each under its number, in bold.
+                val h = dev.veil.launcher.data.UpdateCheck.HEADING
+                val text = androidx.compose.ui.text.buildAnnotatedString {
+                    whatsNew.lines().forEachIndexed { i, line ->
+                        if (i > 0) append("\n")
+                        if (line.startsWith(h)) withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = Veil.Accent)) {
+                            append("Veil " + line.removePrefix(h))
+                        } else append(line)
+                    }
+                }
+                Text(text, fontSize = if (several) 10.5.sp else 12.sp, lineHeight = if (several) 14.5.sp else 17.sp)
             }
+            // The Veil phone app updates itself, but only when it's opened.
+            if (dev.veil.launcher.companion.Phones.list.any { !it.guest }) Text(
+                "Using the Veil app on your phone? Open it after this update and tap Update when it asks, so both stay in step.",
+                fontSize = 10.5.sp, lineHeight = 15.sp, color = Veil.Text.copy(alpha = 0.75f),
+            )
             Spacer(Modifier.height(2.dp))
             val official = dev.veil.launcher.BuildConfig.OFFICIAL && u.apk != null
             val upd = dev.veil.launcher.data.SelfUpdate

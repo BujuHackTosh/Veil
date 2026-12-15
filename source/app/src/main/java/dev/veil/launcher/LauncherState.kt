@@ -37,7 +37,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Screen { HOME, DRAWER, CONNECT, SETUP }
+enum class Screen { HOME, DRAWER, CONNECT, SETUP, COMPANION }
 
 /** The hold-OK menu: which app it is for, and whether it was opened from the Home row. */
 data class AppSheet(val app: AppEntry, val fromHome: Boolean)
@@ -915,6 +915,12 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         screen = Screen.SETUP
     }
 
+    /** Veil menu → Phone companion: the pairing QR and the list of paired phones. */
+    fun openCompanion() {
+        sheet = null; veilMenuOpen = false
+        screen = Screen.COMPANION
+    }
+
     // ---- Launching ----------------------------------------------------------------------------
 
     fun launch(app: AppEntry) = start(Intent(app.launch).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -995,6 +1001,27 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
     /** Opens the item in the chosen player, straight to its streams. */
     fun open(item: WatchItem) {
         if (effectivePlayer() == Player.STREMIO) openInStremio(item) else openInNuvio(item)
+    }
+
+    /** A movie's or show's own page in the chosen player (phone companion search). */
+    fun openDetails(isMovie: Boolean, imdb: String, title: String) {
+        if (effectivePlayer() == Player.STREMIO) {
+            val i = Intent(Intent.ACTION_VIEW, Uri.parse("stremio:///detail/${if (isMovie) "movie" else "series"}/$imdb"))
+                .setPackage(STREMIO_PKG).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (!start(i)) context.packageManager.getLeanbackLaunchIntentForPackage(STREMIO_PKG)?.let { start(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            return
+        }
+        // Nuvio's own deep link (nuvio://movie/tt… or nuvio://series/tt…) opens the details page, also when Nuvio is
+        // already running: its launch extras without launchMode=stream only work on a fresh start.
+        val app = nuvioApp()
+        val pkg = app?.pkg ?: NUVIO
+        val uri = Uri.parse("nuvio://${if (isMovie) "movie" else "series"}/$imdb")
+        fun details(activity: String?) = start(
+            Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .apply { if (activity != null) setClassName(pkg, activity) else setPackage(pkg) },
+        )
+        if (!details("$NUVIO.MainActivity") && (app == null || !details(app.activity)) && !details(null))
+            context.packageManager.getLeanbackLaunchIntentForPackage(pkg)?.let { start(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     /** stremio:///detail/{type}/{imdb}/{videoId}: the episode's (or movie's) stream list. */

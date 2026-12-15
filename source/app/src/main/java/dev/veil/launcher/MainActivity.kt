@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
         dev.veil.launcher.ui.Sfx.init(applicationContext)
         dev.veil.launcher.viz.VizSettings.load(applicationContext)
         state = LauncherState(applicationContext, lifecycleScope)
+        dev.veil.launcher.companion.CompanionServer.state = state
         // "Updated to Veil x.y.z" once, after an official update.
         getSharedPreferences("veil", MODE_PRIVATE).let { p ->
             val last = p.getString("last_version", null)
@@ -105,6 +106,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(screenReceiver) }
+        if (dev.veil.launcher.companion.CompanionServer.state === state) dev.veil.launcher.companion.CompanionServer.state = null
         super.onDestroy()
     }
 

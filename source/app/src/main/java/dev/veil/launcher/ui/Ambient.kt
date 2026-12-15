@@ -106,6 +106,8 @@ fun AmbientScreen(
     lyrics: Boolean = true,
     /** Wallhaven photo URLs; empty → the Continue Watching artwork slideshow. */
     photos: List<String> = emptyList(),
+    /** Your own photos (phone companion), taking turns with [photos]. */
+    mine: List<String> = emptyList(),
 ) {
     val season = if (seasonal) currentSeason() else Season.NONE
     val sunday = java.time.LocalDate.now().dayOfWeek == java.time.DayOfWeek.SUNDAY
@@ -130,7 +132,7 @@ fun AmbientScreen(
             when {
                 music && track != null && viz -> VisualizerFace(track, chromeAlpha = chrome)
                 music && track != null -> MusicFace(track, lyrics)
-                photos.isNotEmpty() -> PhotoFace(photos)
+                photos.isNotEmpty() || mine.isNotEmpty() -> PhotoFace(photos, mine)
                 else -> ArtworkFace(items)
             }
         }
@@ -461,16 +463,26 @@ private fun ArtworkFace(items: List<WatchItem>) {
  * load is skipped. No text over the photo, only a light shade so the clock and Shield line stay readable.
  */
 @Composable
-private fun PhotoFace(photos: List<String>) {
+private fun PhotoFace(photos: List<String>, mine: List<String> = emptyList()) {
     val context = LocalContext.current
     // The list grows while a fresh install fills it: always read the latest, without restarting the show.
     val latest by androidx.compose.runtime.rememberUpdatedState(photos)
+    val latestMine by androidx.compose.runtime.rememberUpdatedState(mine)
     var current by remember { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(Unit) {
-        val shown = ArrayDeque<String>()
+        val shownPhotos = ArrayDeque<String>()
+        val shownMine = ArrayDeque<String>()
         var misses = 0
+        var turn = 0
         while (misses < 10) {
-            val list = latest
+            // Your own photos take every other turn, so a few of them aren't lost among a pool of a thousand.
+            val list = when {
+                latestMine.isEmpty() -> latest
+                latest.isEmpty() -> latestMine
+                else -> if (turn++ % 2 == 0) latestMine else latest
+            }
+            if (list.isEmpty()) break
+            val shown = if (list === latestMine) shownMine else shownPhotos
             // Random, but not one of the last ones shown (half the pool, up to 100).
             val url = list.filter { it !in shown }.randomOrNull() ?: list.random()
             shown.addLast(url)

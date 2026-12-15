@@ -11,7 +11,7 @@ import java.net.Inet4Address
 import java.util.concurrent.Executors
 
 /** A TV that announced wireless debugging on the network: its address and port. */
-data class Found(val name: String, val host: String, val port: Int) {
+data class Found(val name: String, val host: String, val port: Int, val id: String = "") {
     val address get() = "$host:$port"
 }
 
@@ -51,7 +51,9 @@ object Discovery {
                             val host = info.host
                             val addr = host?.hostAddress ?: ""
                             // Skip this phone itself (it announces the same services when its own Wireless debugging is on).
-                            if (host is Inet4Address && addr !in own) trySend(Found(info.serviceName, addr, info.port))
+                            // Veil's companion says which TV it is (a random ID) in its TXT record.
+                            val id = runCatching { info.attributes["id"]?.let { String(it, Charsets.UTF_8) } }.getOrNull().orEmpty()
+                            if (host is Inet4Address && addr !in own) trySend(Found(info.serviceName, addr, info.port, id))
                             Trace.add("mDNS $type: ${info.serviceName} at $addr:${info.port}${if (addr in own) " (this phone, skipped)" else ""}")
                             done.countDown()
                         }

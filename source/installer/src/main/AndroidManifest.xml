@@ -8,10 +8,13 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- Its own updates from GitHub: Android asks to confirm (after the first one, Android 12+ can skip that). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <application
         android:name=".InstallerApp"
-        android:label="Veil Installer"
+        android:label="Veil"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:usesCleartextTraffic="true"
@@ -27,5 +30,28 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Veil's phone companion: opens by itself once this app's page is paired with a TV. -->
+        <activity
+            android:name=".CompanionActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize" />
+        <!-- "Share to TV" in the share menu (IMDb, TMDB, Trakt, Letterboxd links): no window of its own, it hands
+             the link to the companion, which opens full screen in this app's own task (not inside the sharing app). -->
+        <activity
+            android:name=".ShareActivity"
+            android:exported="true"
+            android:label="Share to TV"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+        <receiver android:name=".AppUpdate$UpdateResult" android:exported="false" />
     </application>
 </manifest>

@@ -9,3 +9,6 @@
 -dontwarn sun.security.**
 -dontwarn com.android.org.conscrypt.**
 -dontwarn org.apache.harmony.xnet.provider.jsse.**
+
+# The companion page talks to CompanionActivity through @JavascriptInterface methods.
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }

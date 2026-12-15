@@ -1,6 +1,7 @@
 package dev.veil.installer
 
 import android.content.Intent
+import androidx.lifecycle.lifecycleScope
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -54,10 +55,12 @@ private val Amber = Color(0xFFFFC266)
 private val Red = Color(0xFFFF7A7A)
 
 class MainActivity : ComponentActivity() {
+    companion object { const val EXTRA_INSTALLER = "installer" }
+
     /** Sends the log (as text) to any app: email, a chat, Drive. */
     private fun shareLog() {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_SUBJECT, "Veil Installer log")
+            .putExtra(Intent.EXTRA_SUBJECT, "Veil phone app log")
             .putExtra(Intent.EXTRA_TEXT, Trace.text().ifEmpty { "(empty log)" })
         startActivity(Intent.createChooser(send, "Share the log"))
     }
@@ -67,6 +70,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Paired with a TV: the app is the companion first. Installing is in its settings (which open this with "installer").
+        if (savedInstanceState == null && !intent.getBooleanExtra(EXTRA_INSTALLER, false) && CompanionActivity.paired(this)) {
+            startActivity(Intent(this, CompanionActivity::class.java))
+            finish()
+            @Suppress("DEPRECATION") overridePendingTransition(0, 0)
+            return
+        }
         installer = (application as InstallerApp).installer
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Lime, background = Bg, surface = Card)) {
@@ -84,6 +94,8 @@ class MainActivity : ComponentActivity() {
                         SetupPage(setup, onBack = installer::leaveSetup, onDone = { installer.finishSetup() }, openOutside = open)
                     else App(ui, installer, shareLog = ::shareLog, open = open)
                 }
+                AppUpdateDialog()
+                LaunchedEffect(Unit) { AppUpdate.onOpen(this@MainActivity, lifecycleScope) }
             }
         }
     }
@@ -115,7 +127,7 @@ private fun App(ui: Ui, inst: Installer, shareLog: () -> Unit, open: (String) ->
         }
         Spacer(Modifier.height(28.dp))
         Secondary("Share log", shareLog)
-        Text("Veil Installer ${BuildConfig.VERSION_NAME}", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+        Text("Veil phone app ${BuildConfig.VERSION_NAME}", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -228,6 +240,11 @@ private fun Start(inst: Installer) {
     Primary("Continue") { inst.start(if (pick == 0) Mode.INSTALL else Mode.REMOVE) }
     Spacer(Modifier.height(6.dp))
     Info("Your phone and the TV need to be on the same Wi-Fi. Nothing is installed on this phone; everything goes to the TV.")
+    Spacer(Modifier.height(18.dp))
+    Section("Already have Veil?")
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Secondary("Phone companion") { ctx.startActivity(Intent(ctx, CompanionActivity::class.java)) }
+    Info("Control what's playing, Continue Watching, search, typing and your photos. Links shared from IMDb, TMDB, Trakt or Letterboxd (Share → Share to TV) open on the TV.")
 }
 
 @Composable

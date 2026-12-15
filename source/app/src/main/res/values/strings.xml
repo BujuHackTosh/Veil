@@ -2,5 +2,5 @@
     <string name="app_name">Veil</string>
     <string name="a11y_label">Veil home button</string>
     <string name="media_label">Veil now playing</string>
-    <string name="a11y_desc">Makes the remote\'s Home button open Veil instead of the Google TV home screen. It only listens for the Home button and never reads screen content.</string>
+    <string name="a11y_desc">Makes the remote\'s Home button open Veil instead of the Google TV home screen. It only listens for the Home button. When you type from the Veil phone companion, it puts your text into the text field you\'re on; it doesn\'t read anything else on screen.</string>
 </resources>
