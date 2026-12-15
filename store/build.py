@@ -54,7 +54,10 @@ def certs(apk):
     out = subprocess.run([APKSIGNER, "verify", "--print-certs", apk], capture_output=True, text=True, shell=os.name == "nt")
     if out.returncode != 0:
         raise ValueError("signature does not verify")
-    return re.findall(r"^Signer #\d+ certificate SHA-256 digest: ([0-9a-f]{64})$", out.stdout, re.M)
+    found = re.findall(r"^Signer\b[^\n]*?certificate SHA-256 digest: ([0-9a-f]{64})\s*$", out.stdout, re.M)
+    if not found:
+        print(out.stdout[:600] + out.stderr[:300], flush=True)
+    return found
 
 
 def badging(apk):
