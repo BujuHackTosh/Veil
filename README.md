@@ -10,6 +10,7 @@ Big artwork, what you're watching, your apps. No ads, no "recommended for you", 
 [![Latest release](https://img.shields.io/github/v/release/trbrnt/Veil?include_prereleases&sort=semver&filter=v*&label=release&color=D9FF6B&labelColor=15171C&style=flat-square)](https://github.com/trbrnt/Veil/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-D9FF6B?labelColor=15171C&style=flat-square)](LICENSE)
 [![Android TV 9+](https://img.shields.io/badge/Android_TV-9%2B-D9FF6B?labelColor=15171C&style=flat-square)](#install)
+[![Downloads](https://img.shields.io/github/downloads/trbrnt/Veil/total?label=downloads&color=D9FF6B&labelColor=15171C&style=flat-square)](https://github.com/trbrnt/Veil/releases)
 
 [**Website**](https://trbrnt.github.io/Veil/) &nbsp;·&nbsp; [**Install**](#install) &nbsp;·&nbsp; [Features](#features) &nbsp;·&nbsp; [Privacy](#privacy) &nbsp;·&nbsp; [Releases](https://github.com/trbrnt/Veil/releases)
 

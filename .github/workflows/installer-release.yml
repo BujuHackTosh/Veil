@@ -1,7 +1,9 @@
 # Builds Veil Installer, the Android phone app that installs Veil on a TV over Wi-Fi (source/installer),
-# signs it with Veil's release key and publishes it as the GitHub Release tagged "installer", replacing the
-# previous one. Its download link never changes:
+# signs it with Veil's release key and publishes it on the GitHub Release tagged "installer". Its download
+# link never changes:
 #   https://github.com/trbrnt/Veil/releases/download/installer/veil-installer.apk
+# The release is kept (never deleted): the previous APK is renamed to veil-installer-X.Y.Z.apk, which keeps
+# its download count (the README's download badge adds up every file) and leaves old versions available.
 # Veil, install.ps1, install.sh and the phone app itself only look at releases tagged like v3.1.0, so this
 # release is never mistaken for a Veil update. Run it from the Actions tab: "Phone installer" → "Run workflow".
 name: Phone installer
@@ -13,7 +15,7 @@ on:
         description: "Installer version, like 1.0.0 (must be higher than the last one)"
         required: true
       notes:
-        description: "What's new, in a sentence"
+        description: "What's new: 1-4 lines, each starting with '- ' (shown on the TV, the website and here)"
         required: false
 
 permissions:
@@ -59,7 +61,7 @@ jobs:
           cp installer/build/outputs/apk/release/installer-release.apk ../dist/veil-installer.apk
           cd ../dist && sha256sum veil-installer.apk > veil-installer.apk.sha256
 
-      - name: Publish (replaces the previous installer release)
+      - name: Publish (keeps the release; the previous APK becomes veil-installer-X.Y.Z.apk)
         env:
           GH_TOKEN: ${{ github.token }}
           V: ${{ inputs.version }}
@@ -73,7 +75,25 @@ jobs:
             echo "Step by step: https://trbrnt.github.io/Veil/#install"
             echo
             echo "SHA-256 of veil-installer.apk: \`$(cut -d' ' -f1 dist/veil-installer.apk.sha256)\`"
+            echo
+            echo "Earlier versions stay below as veil-installer-X.Y.Z.apk."
           } > notes.md
-          gh release delete installer --cleanup-tag --yes 2>/dev/null || true
-          gh release create installer dist/veil-installer.apk dist/veil-installer.apk.sha256 \
-            --title "Veil Installer $V (Android phone app)" --notes-file notes.md --target "$GITHUB_SHA" --latest=false
+          if gh release view installer > /dev/null 2>&1; then
+            OLD=$(gh release view installer --json name -q .name | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+            [ -n "$OLD" ] || { echo "::error::Can't tell the current installer version from the release title"; exit 1; }
+            [ "$(printf '%s\n%s\n' "$OLD" "$V" | sort -V | tail -1)" = "$V" ] && [ "$OLD" != "$V" ] \
+              || { echo "::error::Version $V isn't higher than the current $OLD"; exit 1; }
+            # Move the tag to this build (the release follows its tag).
+            git tag -f installer "$GITHUB_SHA"
+            git push -f origin refs/tags/installer
+            # Renaming keeps a file's download count; deleting it would lose it.
+            for f in veil-installer.apk veil-installer.apk.sha256; do
+              id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/installer" -q ".assets[] | select(.name == \"$f\") | .id")
+              [ -n "$id" ] && gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$id" -f name="${f/veil-installer/veil-installer-$OLD}" > /dev/null
+            done
+            gh release upload installer dist/veil-installer.apk dist/veil-installer.apk.sha256
+            gh release edit installer --title "Veil Installer $V (Android phone app)" --notes-file notes.md --latest=false
+          else
+            gh release create installer dist/veil-installer.apk dist/veil-installer.apk.sha256 \
+              --title "Veil Installer $V (Android phone app)" --notes-file notes.md --target "$GITHUB_SHA" --latest=false
+          fi

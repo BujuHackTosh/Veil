@@ -14,7 +14,7 @@ on:
         description: "Version, like 3.0.0 (must be higher than the last one)"
         required: true
       notes:
-        description: "What's new, in a sentence"
+        description: "What's new: 1-4 lines, each starting with '- ' (shown on the TV, the website and here)"
         required: false
       draft:
         description: "Draft (not offered as an update until published)"
