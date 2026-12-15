@@ -1,0 +1,162 @@
+{
+  "v": 1,
+  "apps": [
+    {
+      "id": "tizentube",
+      "name": "TizenTube",
+      "package": "io.gh.reisxd.tizentube.cobalt",
+      "category": "watch",
+      "summary": "YouTube without ads, with SponsorBlock, on YouTube's own TV app engine (Cobalt).",
+      "repo": "reisxd/TizenTubeCobalt",
+      "cert": "378ea3935af1b95c32f6ce193f4ff7f420cdc2d7160c8c866d28d6a91042ec9a",
+      "files": { "armeabi-v7a": "^cobalt-arm\\.apk$", "arm64-v8a": "^cobalt-arm64\\.apk$" }
+    },
+    {
+      "id": "smarttube",
+      "name": "SmartTube",
+      "package": "org.smarttube.stable",
+      "category": "watch",
+      "summary": "YouTube without ads, with SponsorBlock, no Google sign-in needed.",
+      "repo": "yuliskov/SmartTube",
+      "cert": "109735aa24fe85e2e1623ebb3b1ecc4bf4263f4c6374e4411d646bfa2eda482a",
+      "files": {
+        "armeabi-v7a": "^SmartTube_stable_.*_armeabi-v7a\\.apk$",
+        "arm64-v8a": "^SmartTube_stable_.*_arm64-v8a\\.apk$",
+        "x86": "^SmartTube_stable_.*_x86\\.apk$"
+      }
+    },
+    {
+      "id": "nuvio",
+      "name": "Nuvio",
+      "package": "com.nuvio.tv",
+      "category": "watch",
+      "summary": "Films and series from add-ons, synced with Trakt. Works with Veil's Continue Watching.",
+      "repo": "tapframe/NuvioTV",
+      "cert": "1cba06fbdf978d0e3f9ad58de6ba3d69e24a948384adde3aed95451e830e5210",
+      "files": {
+        "armeabi-v7a": "^app-full-armeabi-v7a-release\\.apk$",
+        "arm64-v8a": "^app-full-arm64-v8a-release\\.apk$",
+        "x86": "^app-full-x86-release\\.apk$",
+        "x86_64": "^app-full-x86_64-release\\.apk$"
+      }
+    },
+    {
+      "id": "cloudstream",
+      "name": "CloudStream",
+      "package": "com.lagradost.cloudstream3",
+      "category": "watch",
+      "summary": "Films, series and anime from extensions you add yourself.",
+      "repo": "recloudstream/cloudstream",
+      "cert": "9b4f6c87eeb70b257c7f968e65b15616824bce33e9cc74a07ad3dd26632a1db7",
+      "files": { "universal": "^[\\d.]+\\.apk$" }
+    },
+    {
+      "id": "jellyfin",
+      "name": "Jellyfin",
+      "package": "org.jellyfin.androidtv",
+      "category": "watch",
+      "summary": "Watch your own Jellyfin media server.",
+      "repo": "jellyfin/jellyfin-androidtv",
+      "cert": "d881796ed2a67ff6ef9f676828723c6b1fa18e09388962cba4abc4a594a69131",
+      "files": { "universal": "^jellyfin-androidtv-v[\\d.]+-release\\.apk$" }
+    },
+    {
+      "id": "wholphin",
+      "name": "Wholphin",
+      "package": "com.github.damontecres.wholphin",
+      "category": "watch",
+      "summary": "A newer Jellyfin app with a modern TV design.",
+      "repo": "damontecres/Wholphin",
+      "cert": "e54fda99b452214b3522deb5de14e2dddc06da8de5db1fa7591dce2d80af96a8",
+      "files": {
+        "armeabi-v7a": "^Wholphin-armeabi-v7a\\.apk$",
+        "arm64-v8a": "^Wholphin-arm64-v8a\\.apk$",
+        "x86_64": "^Wholphin-x86_64\\.apk$"
+      }
+    },
+    {
+      "id": "nova",
+      "name": "Nova Video Player",
+      "package": "org.courville.nova",
+      "category": "watch",
+      "summary": "Plays your own videos from USB, network shares and media servers.",
+      "repo": "nova-video-player/aos-AVP",
+      "cert": "05af6804bcad9e7e6d22d2ffc39fca1857a4aeb4385097cad91b11e5bac1f615",
+      "files": {
+        "armeabi-v7a": "-armeabi-v7a-release\\.apk$",
+        "arm64-v8a": "-arm64-v8a-release\\.apk$",
+        "x86": "-x86-release\\.apk$",
+        "x86_64": "-x86_64-release\\.apk$"
+      }
+    },
+    {
+      "id": "justplayer",
+      "name": "Just Player",
+      "package": "com.brouken.player",
+      "category": "watch",
+      "summary": "A simple, fast video player for files and links.",
+      "repo": "moneytoo/Player",
+      "cert": "3cb97dba57d3d0bc190bae5f1f3a841643bcd9399bc31028ce25775d93d0109d",
+      "files": { "universal": "^Just\\.Player\\.v[\\d.]+\\.apk$" }
+    },
+    {
+      "id": "mpv",
+      "name": "mpv",
+      "package": "is.xyz.mpv",
+      "category": "watch",
+      "summary": "The mpv video player: plays nearly every format.",
+      "repo": "mpv-android/mpv-android",
+      "cert": "fae7f9d02385cc24d96e88436603e23ea6aec7649ad1250abbb4837daab82fff",
+      "files": {
+        "armeabi-v7a": "^app-default-armeabi-v7a-release\\.apk$",
+        "arm64-v8a": "^app-default-arm64-v8a-release\\.apk$",
+        "x86": "^app-default-x86-release\\.apk$",
+        "x86_64": "^app-default-x86_64-release\\.apk$"
+      }
+    },
+    {
+      "id": "moonlight",
+      "name": "Moonlight",
+      "package": "com.limelight",
+      "category": "play",
+      "summary": "Play games from your PC on the TV, streamed over your home network.",
+      "repo": "moonlight-stream/moonlight-android",
+      "cert": "d6ce3a4df15060fe488fe52441a549dee4ba199b36e2cb1ed9085cca8bfa1aca",
+      "files": { "universal": "^app-nonRoot-release\\.apk$" }
+    },
+    {
+      "id": "lemuroid",
+      "name": "Lemuroid",
+      "package": "com.swordfish.lemuroid",
+      "category": "play",
+      "summary": "Retro games from classic consoles, played with a game controller.",
+      "repo": "Swordfish90/Lemuroid",
+      "cert": "4fa1cb59ea4d8ca8555315eba215205f667975ba8985bbe736904f21bfebbeaf",
+      "files": { "universal": "^lemuroid-app-free-dynamic-release\\.apk$" }
+    },
+    {
+      "id": "tvbro",
+      "name": "TV Bro",
+      "package": "com.phlox.tvwebbrowser",
+      "category": "tools",
+      "summary": "A web browser made for the remote, with an ad blocker.",
+      "repo": "truefedex/tv-bro",
+      "cert": "1e5124be7e7fcb7a6462b47a42a8567863c6fccc6fe7708cd278be4f43047c75",
+      "files": { "universal": "-generic-geckoExcluded\\.apk$" }
+    },
+    {
+      "id": "localsend",
+      "name": "LocalSend",
+      "package": "org.localsend.localsend_app",
+      "category": "tools",
+      "summary": "Send files from your phone or computer to the TV, over your home network.",
+      "repo": "localsend/localsend",
+      "cert": "3220c353a73cfbd0c2f3052471c445324cf452bcba26de1c473a52fe5c44e1d6",
+      "files": {
+        "armeabi-v7a": "-android-arm32v7\\.apk$",
+        "arm64-v8a": "-android-arm64v8\\.apk$",
+        "x86_64": "-android-x64\\.apk$"
+      }
+    }
+  ]
+}
