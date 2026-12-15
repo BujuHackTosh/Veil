@@ -114,6 +114,8 @@ object VeilIcons {
             "a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
     )
     val Pause = icon("pause", "M9 5v14 M15 5v14")
+    val Bag = icon("bag", "M5.5 8h13l-1 11.5a1.5 1.5 0 0 1-1.5 1.5H8a1.5 1.5 0 0 1-1.5-1.5z M9 10.5V7a3 3 0 0 1 6 0v3.5")
+    val Download = icon("download", "M12 4v11 M7 10.5l5 5 5-5 M5 20h14")
     val Note = icon("note", "M9 18V5l12-2v13 M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0z M21 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0z")
     val Lyrics = icon("lyrics", "M4 6h16 M4 11h11 M4 16h14 M4 21h8")
     val ShieldOn = icon("shield-on", "M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z M9 12l2 2 4-4")
@@ -186,8 +188,10 @@ fun TopBar(state: LauncherState, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(34.dp)) {
         Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
             VeilMenuAnchor(state)
+            Spacer(Modifier.width(10.dp))
+            StorePill(state)
             state.nowPlaying.track?.let { track ->
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(10.dp))
                 NowPlayingPill(track, onToggle = state.nowPlaying::togglePlayPause, onHold = { state.musicSheet = true })
             }
         }
@@ -409,6 +413,26 @@ internal fun weatherIcon(w: Weather.Now): ImageVector = when (w.kind) {
     Weather.Kind.THUNDER -> VeilIcons.Thunder
 }
 
+/** Opens the Store. A dot when updates wait for a press (apps the Store didn't install ask once). */
+@Composable
+private fun StorePill(state: LauncherState) {
+    val store = dev.veil.launcher.data.Store
+    val waiting by produceState(0, store.apps, store.changes, store.jobs.size) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.waiting() }
+    }
+    val failed = store.jobs.values.any { it.failed }
+    Pill(
+        onClick = { state.openStore() },
+        padding = PaddingValues(start = 9.dp, end = 11.dp, top = 6.dp, bottom = 6.dp), soundPitch = 1.12f,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Icon(VeilIcons.Bag, contentDescription = null, modifier = Modifier.size(12.dp), tint = LocalContentColor.current)
+            Text("Store", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            if (waiting > 0 || failed) Box(Modifier.size(6.dp).clip(CircleShape).background(Veil.Accent))
+        }
+    }
+}
+
 /**
  * "Now playing": OK toggles play/pause; holding OK opens a menu (open the app, or Veil Ambient).
  * The menu ignores the release of the press that opened it, so nothing is triggered by accident.
@@ -424,7 +448,8 @@ private fun NowPlayingPill(track: NowPlaying.Track, onToggle: () -> Unit, onHold
             if (art != null) Image(art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             else Icon(VeilIcons.Note, contentDescription = null, modifier = Modifier.size(12.dp), tint = LocalContentColor.current)
         }
-        Column(Modifier.widthIn(max = 170.dp)) {
+        // Narrow enough that veil + Store + this never reach the clock in the middle.
+        Column(Modifier.widthIn(max = 130.dp)) {
             Text(track.title, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             track.artist?.let { Text(it, fontSize = 8.sp, color = dimColor(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }

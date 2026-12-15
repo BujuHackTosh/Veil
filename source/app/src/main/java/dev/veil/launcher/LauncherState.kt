@@ -37,7 +37,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Screen { HOME, DRAWER, CONNECT, SETUP, COMPANION }
+enum class Screen { HOME, DRAWER, CONNECT, SETUP, COMPANION, STORE }
 
 /** The hold-OK menu: which app it is for, and whether it was opened from the Home row. */
 data class AppSheet(val app: AppEntry, val fromHome: Boolean)
@@ -913,6 +913,32 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
     fun openSetup() {
         sheet = null; veilMenuOpen = false
         screen = Screen.SETUP
+    }
+
+    /** The Store button next to the Veil menu. */
+    fun openStore() {
+        sheet = null; veilMenuOpen = false
+        screen = Screen.STORE
+        refreshStore(maxAge = 30 * 60_000L)
+    }
+
+    /** True while Veil's window is in front (between onResume and onPause). */
+    @Volatile var inFront = false
+    private var storeJob: Job? = null
+
+    /**
+     * Store list at most every 6 h; then automatic updates of the apps the Store installed, but only once Veil
+     * has stayed in front for 2 minutes (so an app about to be opened is never replaced under the person).
+     */
+    fun refreshStore(force: Boolean = false, maxAge: Long = 6 * 3600_000L) {
+        storeJob?.cancel()
+        storeJob = scope.launch {
+            withContext(Dispatchers.IO) { dev.veil.launcher.data.Store.refresh(force, maxAge) }
+            delay(2 * 60_000L)
+            if (!inFront) return@launch
+            val playing = nowPlaying.track?.pkg
+            withContext(Dispatchers.IO) { dev.veil.launcher.data.Store.autoUpdate(playing) }
+        }
     }
 
     /** Veil menu → Phone companion: the pairing QR and the list of paired phones. */

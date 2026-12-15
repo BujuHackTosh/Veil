@@ -5,14 +5,14 @@
 # Veil
 
 **A calm, private home screen for Google TV and Android TV, with a phone companion.**<br>
-Big artwork, what you're watching, your apps. No ads, no "recommended for you", no tracking.
+Big artwork, what you're watching, your apps, and a store of open-source TV apps. No ads, no "recommended for you", no tracking.
 
 [![Latest release](https://img.shields.io/github/v/release/trbrnt/Veil?include_prereleases&sort=semver&filter=v*&label=release&color=D9FF6B&labelColor=15171C&style=flat-square)](https://github.com/trbrnt/Veil/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-D9FF6B?labelColor=15171C&style=flat-square)](LICENSE)
 [![Android TV 9+](https://img.shields.io/badge/Android_TV-9%2B-D9FF6B?labelColor=15171C&style=flat-square)](#install)
 [![Downloads](https://img.shields.io/github/downloads/trbrnt/Veil/total?label=downloads&color=D9FF6B&labelColor=15171C&style=flat-square)](https://github.com/trbrnt/Veil/releases)
 
-[**Website**](https://trbrnt.github.io/Veil/) &nbsp;·&nbsp; [**Install**](#install) &nbsp;·&nbsp; [Features](#features) &nbsp;·&nbsp; [Phone companion](#phone-companion) &nbsp;·&nbsp; [Privacy](#privacy) &nbsp;·&nbsp; [Releases](https://github.com/trbrnt/Veil/releases)
+[**Website**](https://trbrnt.github.io/Veil/) &nbsp;·&nbsp; [**Install**](#install) &nbsp;·&nbsp; [Features](#features) &nbsp;·&nbsp; [Store](#store) &nbsp;·&nbsp; [Phone companion](#phone-companion) &nbsp;·&nbsp; [Privacy](#privacy) &nbsp;·&nbsp; [Releases](https://github.com/trbrnt/Veil/releases)
 
 <br>
 
@@ -117,6 +117,34 @@ To remove Veil, run the same command and choose **Remove Veil**. The scripts are
 
 <br>
 
+## Store
+
+<img src="screenshots/13-store.png" alt="The Veil Store: open-source TV apps in sections like Home & photos and Tools, each with its own banner" width="100%">
+
+Open-source TV apps, one press away. The **Store** button next to the Veil menu installs them straight from each developer's own GitHub releases and keeps them up to date. No Downloader app, no typing URLs, no account.
+
+| | |
+|---|---|
+| **Checked twice** | Every new release is checked before it's listed (checksum, the developer's own signing key, the app's name), and the TV checks the download again before installing. A release signed with a different key is never offered |
+| **Updates itself** | Apps the Store installed update quietly in the background (Android 12 and newer), never while you're using them. On older Android, press Update |
+| **Leaves your apps alone** | An app you got from Google Play or another store keeps updating there; the Store never replaces it or installs an older version over a newer one |
+| **The right file for your TV** | 32-bit or 64-bit, picked automatically |
+
+<details>
+<summary><b>The 34 apps in the Store</b></summary>
+<br>
+
+- **Watch:** TizenTube, SmartTube, NewPipe, Flow, Nuvio, Nuvio Arc, Nuvio KE, CloudStream, Jellyfin, Wholphin, Streamyfin, Moonfin, Nova Video Player, Just Player, mpv, Next Player, SmartTwitchTV, M3U, StreamVault
+- **Play:** Moonlight, Artemis, Lemuroid
+- **Home & photos:** Immich, Home Assistant, Aves
+- **Tools:** TV Bro, LocalSend, Syncthing, LeanKeyboard, Material Files, SD Maid SE, Key Mapper, Proton VPN, Tailscale
+
+The list is [`store/catalog.json`](store/catalog.json). A [GitHub Action](.github/workflows/store.yml) checks each app's new releases every 6 hours and publishes [`store.json`](https://github.com/trbrnt/Veil/blob/data/store.json) on the `data` branch, which Veil reads. Missing an app? [Suggest it in Issues](https://github.com/trbrnt/Veil/issues): it needs APKs in its GitHub releases and to work with a remote.
+
+</details>
+
+<br>
+
 ## Phone companion
 
 <img src="assets/companion.png" alt="The Veil phone companion: a remote with a D-pad and typing, search that opens titles on the TV, and the More menu with settings, ad blocking, sleep timer, music, photos, guests, backup and updates" width="100%">
@@ -142,6 +170,7 @@ Your phone becomes a second screen for the TV. On the TV, open the **Veil menu �
 - **Your tracker login stays on the TV**, in Veil's private storage, excluded from Android backups.
 - **Ad blocking is off until you turn it on.** It uses Android's built-in Private DNS, so it covers every app.
 - **Nothing on the TV's system is removed.** Google's own home screen stays installed.
+- **The Store installs only what you pick**, from each app's own GitHub releases, signed by its own developer.
 - **The phone companion stays on your Wi-Fi.** Paired phones get a key the TV keeps only as a fingerprint; your photos are stored on the TV only, with location and camera details removed.
 - **Install reports are opt-in and anonymous.** The installer (app or script) asks before sending one; Veil itself never does.
 
@@ -157,7 +186,7 @@ Your phone becomes a second screen for the TV. On the TV, open the **Veil menu �
 | **LRCLIB** | The song currently playing (title, artist, album, length), for lyrics |
 | **Wallhaven** | Plain searches like "Iceland" or "storm clouds", for the Ambient photos. Nothing about you. Switch Ambient to Continue Watching to stop it |
 | **NextDNS API** | Your blocked-tracker stats, if you use NextDNS |
-| **GitHub** | Once a day, checks for a newer Veil. Nothing about you. Can be switched off in the Veil menu. The Veil phone app checks for its own updates the same way |
+| **GitHub** | Once a day, checks for a newer Veil. Nothing about you. Can be switched off in the Veil menu. The Veil phone app checks for its own updates the same way. The Store reads its app list from GitHub every few hours, and downloads the apps you install or update from their developers' GitHub releases |
 | **Your phone** (companion) | Only over your home Wi-Fi, only paired phones. Posters in the phone's search load from TMDB's image server |
 
 </details>
@@ -191,7 +220,8 @@ A TV can't ask for these with a pop-up, so the installer grants them over ADB.
 | Notification access | "Now playing" (song, artist, cover) from media apps | Ignores the contents of your notifications |
 | Audio (RECORD_AUDIO) | The visualizer reads the TV's **output** loudness | No microphone. Nothing is recorded, stored or sent |
 | Secure settings | Turns Private DNS blocking on and off; keeps the Home helper on | Nothing else |
-| Install packages | Veil's own updates from GitHub (checksum and signature checked) | Installs nothing but Veil |
+| Install packages | Veil's own updates from GitHub, and the Store's apps (checksum and the developer's signing key checked) | Installs nothing you didn't pick in the Store; updates only the apps the Store installed by itself |
+| Uninstall requests | **Remove** in the Store opens Android's own "Uninstall?" window | Removes nothing without your OK |
 
 </details>
 

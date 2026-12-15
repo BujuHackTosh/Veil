@@ -136,6 +136,8 @@ class MainActivity : ComponentActivity() {
         state.refreshExtras()
         state.refreshApps()
         state.refreshWatching()
+        state.inFront = true
+        state.refreshStore()
         // After onNewIntent's "Home pressed", so the setup screen it asked for stays open.
         if (dev.veil.launcher.data.Config.takeSetupRequest()) state.openSetup()
     }
@@ -155,6 +157,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        state.inFront = false
         checkFocusOnWindowFocus = true
     }
 

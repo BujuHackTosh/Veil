@@ -5,8 +5,11 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Visualizer: reads the TV's audio OUTPUT levels (no microphone, nothing recorded). Granted over ADB. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- Official releases update themselves from GitHub Releases (Android asks before installing). -->
+    <!-- Official releases update themselves from GitHub Releases (Android asks before installing), and the
+         Store installs and updates the open-source apps it lists. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Store → Remove opens Android's own "Uninstall?" window for an app the Store lists. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Lets the privacy pill switch Private DNS on/off. Granted over ADB: pm grant dev.veil.launcher android.permission.WRITE_SECURE_SETTINGS -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
@@ -67,6 +70,7 @@
         </activity>
 
         <receiver android:name=".data.SelfUpdate$Receiver" android:exported="false" />
+        <receiver android:name=".data.Store$Receiver" android:exported="false" />
         <!-- Reopens Veil right after it updated itself. -->
         <receiver android:name=".data.SelfUpdate$Updated" android:exported="false">
             <intent-filter>
