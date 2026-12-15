@@ -438,6 +438,45 @@
       "files": {
         "universal": "^tailscale-android-universal-[\\d.]+\\.apk$"
       }
+    },
+    {
+      "id": "kreate",
+      "name": "Kreate",
+      "package": "me.knighthat.kreate",
+      "category": "listen",
+      "summary": "YouTube Music without ads, with synced lyrics and a TV layout.",
+      "repo": "knighthat/Kreate",
+      "cert": "1bd03a8de5df4dbd7faddb81b9f2aaf55681a584a93d6fb47e9a5ccc736ef7ac",
+      "files": {
+        "armeabi-v7a": "^Kreate-armeabi-v7a\\.apk$",
+        "arm64-v8a": "^Kreate-arm64-v8a\\.apk$",
+        "x86": "^Kreate-x86\\.apk$",
+        "x86_64": "^Kreate-x86_64\\.apk$"
+      }
+    },
+    {
+      "id": "radiodroid",
+      "name": "RadioDroid",
+      "package": "net.programmierecke.radiodroid2",
+      "category": "listen",
+      "summary": "Thousands of internet radio stations from around the world, no account needed.",
+      "repo": "segler-alex/RadioDroid",
+      "cert": "05750e085d8324b7a466d007408b0ed36cb6528a3cbe627d9bbced02a995a1d1",
+      "files": {
+        "universal": "^RadioDroid-free-release-.*\\.apk$"
+      }
+    },
+    {
+      "id": "mousetoggle",
+      "name": "Mouse Toggle",
+      "package": "io.github.virresh.matvt",
+      "category": "tools",
+      "summary": "An on-screen mouse pointer for the remote, for apps that were made for phones.",
+      "repo": "virresh/matvt",
+      "cert": "3c89a9e9c6b9ae61b16a5710e54ae3521e4df8fc9a0251cb79356ddf52461c6c",
+      "files": {
+        "universal": "^matvt-app-release-v[\\d.]+\\.apk$"
+      }
     }
   ]
 }

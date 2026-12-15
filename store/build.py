@@ -87,6 +87,14 @@ def display_version(name, tag):
     return m.group(0) if m else tag.lstrip("vV")
 
 
+def round_stars(n):
+    """GitHub stars, rounded so store.json doesn't change on every run: 2 significant digits (41,443 → 41,000)."""
+    if n < 100:
+        return n
+    step = 10 ** (len(str(n)) - 2)
+    return round(n / step) * step
+
+
 def check_catalog(cat):
     assert cat.get("v") == 1 and isinstance(cat.get("apps"), list), "bad catalog"
     ids = set()
@@ -114,7 +122,9 @@ def build_app(a, prev, tmp):
         asset = found[0]
         digest = (asset.get("digest") or "").removeprefix("sha256:")
         url = asset["browser_download_url"]
-        if url in old and digest and old[url]["sha256"] == digest:
+        # Checked before: same file (GitHub's digest, or for older releases without one, same size). The TV
+        # checks the exact SHA-256 anyway, so a file swapped under the same name can never be installed.
+        if url in old and (old[url]["sha256"] == digest if digest else old[url]["size"] == asset["size"]):
             files.append(old[url])
             continue
         apk = os.path.join(tmp, f"{a['id']}-{abi}.apk")
@@ -152,6 +162,7 @@ def build_app(a, prev, tmp):
         "cert": a["cert"],
         "version": display_version(first["versionName"], rel["tag_name"]),
         "released": rel["published_at"][:10],
+        "stars": round_stars(get_json(f"{API}/repos/{a['repo']}").get("stargazers_count", 0)),
         "art": art,
         "files": files,
     }
