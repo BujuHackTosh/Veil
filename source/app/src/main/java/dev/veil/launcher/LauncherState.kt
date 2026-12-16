@@ -598,6 +598,14 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
 
     fun startAmbient() { ambient = true }
 
+    /**
+     * False while Veil's window is hidden (the screensaver or another app on top). Ambient is then removed
+     * outright: Android freezes animations in a hidden window, so its slideshow kept loading a photo every
+     * 30 s into a crossfade that never finished. Under the screensaver they piled up, all still drawn,
+     * until the TV ran out of memory and froze.
+     */
+    var visible by mutableStateOf(true)
+
     // ---- Wake-up intro -----------------------------------------------------------------------------
 
     enum class Intro { NONE, ARMED, PLAYING }

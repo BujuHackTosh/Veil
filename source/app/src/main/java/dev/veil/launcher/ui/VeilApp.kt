@@ -90,7 +90,8 @@ fun VeilApp(state: LauncherState) {
     val myPhotos = androidx.compose.runtime.remember(dev.veil.launcher.data.MyPhotos.version) { dev.veil.launcher.data.MyPhotos.urls(appContext) }
     val onlyMine = androidx.compose.runtime.remember(dev.veil.launcher.data.MyPhotos.version) { dev.veil.launcher.data.MyPhotos.onlyMine(appContext) }
     // Veil Ambient sits above everything; any button press (handled in MainActivity) dismisses it.
-    AnimatedVisibility(visible = state.ambient, enter = fadeIn(tween(900)), exit = fadeOut(tween(350))) {
+    // Not composed at all while Veil is hidden: a fade-out can't finish there (see LauncherState.visible).
+    if (state.visible) AnimatedVisibility(visible = state.ambient, enter = fadeIn(tween(900)), exit = fadeOut(tween(350))) {
         AmbientScreen(
             track = state.nowPlaying.track,
             items = state.items,

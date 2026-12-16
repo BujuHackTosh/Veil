@@ -120,10 +120,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        state.visible = true
         state.nowPlaying.start()
     }
 
     override fun onStop() {
+        // Ambient closes on return anyway (onResume → resetIdle); see LauncherState.visible.
+        state.visible = false
+        state.resetIdle()
         state.nowPlaying.stop()
         super.onStop()
     }
