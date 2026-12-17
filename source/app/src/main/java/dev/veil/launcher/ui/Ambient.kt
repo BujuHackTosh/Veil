@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import coil.imageLoader
 import dev.veil.launcher.data.NowPlaying
 import dev.veil.launcher.data.WatchItem
 import dev.veil.launcher.data.Weather
@@ -87,7 +88,8 @@ import java.text.NumberFormat
 /**
  * Veil Ambient: one calm full-screen mode with two faces.
  *  - Music playing → blurred, slowly breathing album art with the track in large type.
- *  - Otherwise → a slow, drifting slideshow of your Continue Watching artwork.
+ *  - Otherwise → a slow, drifting slideshow of striking photos (Wallhaven), or of your Continue Watching
+ *    artwork if photos are off or none are loaded yet.
  * Both share the same frame: clock + weather top right, Veil Shield line bottom right.
  */
 @Composable
@@ -102,6 +104,10 @@ fun AmbientScreen(
     seasonal: Boolean = true,
     /** Show synced lyrics in Veil music mode (when the song has them). */
     lyrics: Boolean = true,
+    /** Wallhaven photo URLs; empty → the Continue Watching artwork slideshow. */
+    photos: List<String> = emptyList(),
+    /** Your own photos (phone companion), taking turns with [photos]. */
+    mine: List<String> = emptyList(),
 ) {
     val season = if (seasonal) currentSeason() else Season.NONE
     val sunday = java.time.LocalDate.now().dayOfWeek == java.time.DayOfWeek.SUNDAY
@@ -126,6 +132,7 @@ fun AmbientScreen(
             when {
                 music && track != null && viz -> VisualizerFace(track, chromeAlpha = chrome)
                 music && track != null -> MusicFace(track, lyrics)
+                photos.isNotEmpty() || mine.isNotEmpty() -> PhotoFace(photos, mine)
                 else -> ArtworkFace(items)
             }
         }
@@ -154,7 +161,7 @@ fun AmbientScreen(
                 Spacer(Modifier.width(14.dp))
                 Icon(weatherIcon(w), contentDescription = null, modifier = Modifier.size(22.dp), tint = Veil.Text.copy(alpha = 0.9f))
                 Spacer(Modifier.width(6.dp))
-                Text("${w.tempC}°", fontSize = 24.sp, color = Veil.Text.copy(alpha = 0.9f))
+                Text(w.degrees, fontSize = 24.sp, color = Veil.Text.copy(alpha = 0.9f))
             }
         }
         Row(
@@ -451,6 +458,67 @@ private fun ArtworkFace(items: List<WatchItem>) {
 }
 
 /**
+ * Photo slideshow (Google-style ambient): a new photo every [PHOTO_SECONDS], in a shuffled order. Each photo is
+ * fully loaded (at screen size) before it fades in, so slides never pop in half-drawn; one that fails to
+ * load is skipped. No text over the photo, only a light shade so the clock and Shield line stay readable.
+ */
+@Composable
+private fun PhotoFace(photos: List<String>, mine: List<String> = emptyList()) {
+    val context = LocalContext.current
+    // The list grows while a fresh install fills it: always read the latest, without restarting the show.
+    val latest by androidx.compose.runtime.rememberUpdatedState(photos)
+    val latestMine by androidx.compose.runtime.rememberUpdatedState(mine)
+    var current by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(Unit) {
+        val shownPhotos = ArrayDeque<String>()
+        val shownMine = ArrayDeque<String>()
+        var misses = 0
+        var turn = 0
+        while (misses < 10) {
+            // Your own photos take every other turn, so a few of them aren't lost among a pool of a thousand.
+            val list = when {
+                latestMine.isEmpty() -> latest
+                latest.isEmpty() -> latestMine
+                else -> if (turn++ % 2 == 0) latestMine else latest
+            }
+            if (list.isEmpty()) break
+            val shown = if (list === latestMine) shownMine else shownPhotos
+            // Random, but not one of the last ones shown (half the pool, up to 100).
+            val url = list.filter { it !in shown }.randomOrNull() ?: list.random()
+            shown.addLast(url)
+            while (shown.size > minOf(100, list.size / 2)) shown.removeFirst()
+            val req = coil.request.ImageRequest.Builder(context).data(url).size(1920, 1080).build()
+            val bmp = (context.imageLoader.execute(req) as? coil.request.SuccessResult)?.drawable
+                ?.let { (it as? android.graphics.drawable.BitmapDrawable)?.bitmap?.asImageBitmap() }
+            if (bmp == null) { misses++; delay(2_000); continue }
+            misses = 0
+            current = bmp
+            delay(PHOTO_SECONDS * 1000L)
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        Crossfade(targetState = current, animationSpec = tween(2500), label = "photos") { img ->
+            if (img != null) {
+                val zoom = remember { Animatable(1f) }
+                LaunchedEffect(Unit) { zoom.animateTo(1.08f, tween(PHOTO_SECONDS * 1000 + 3000, easing = LinearEasing)) }
+                Image(
+                    img, contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                        scaleX = zoom.value; scaleY = zoom.value
+                        translationX = (zoom.value - 1f) * -200f
+                    },
+                )
+            } else {
+                Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF232A36), Veil.Bg), radius = 1600f)))
+            }
+        }
+        SlideshowShade(Veil.Bg, light = true)
+    }
+}
+
+private const val PHOTO_SECONDS = 30
+
+/**
  * Ambilight-style glow around the screen edges in the album art's two strongest colours, pulsing softly
  * with the music (beats from the shared [AudioHub]). Without audio access it just breathes slowly.
  */
@@ -565,11 +633,11 @@ private object SoftShapes {
  * never changes.
  */
 @Composable
-private fun SlideshowShade(bg: Color) {
+private fun SlideshowShade(bg: Color, light: Boolean = false) {
     var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-    val img by androidx.compose.runtime.produceState<ImageBitmap?>(null, size, bg) {
+    val img by androidx.compose.runtime.produceState<ImageBitmap?>(null, size, bg, light) {
         if (size.width > 0) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            bakeSlideshowShade(size.width / 2, size.height / 2, bg)
+            if (light) bakePhotoShade(size.width / 2, size.height / 2) else bakeSlideshowShade(size.width / 2, size.height / 2, bg)
         }
     }
     Box(
@@ -580,6 +648,8 @@ private fun SlideshowShade(bg: Color) {
                     i, dstSize = androidx.compose.ui.unit.IntSize(this.size.width.toInt(), this.size.height.toInt()),
                     filterQuality = androidx.compose.ui.graphics.FilterQuality.Low,
                 )
+            } else if (light) {
+                drawRect(Brush.verticalGradient(*PHOTO_SHADE))
             } else {
                 drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.45f), 0.25f to Color.Transparent, 0.65f to Color.Transparent, 1f to bg.copy(alpha = 0.92f)))
                 drawRect(Brush.horizontalGradient(0f to bg.copy(alpha = 0.6f), 0.5f to Color.Transparent))
@@ -589,6 +659,28 @@ private fun SlideshowShade(bg: Color) {
 }
 
 private val slideshowShadeCache = HashMap<String, ImageBitmap>()
+
+/** The photo slideshow's lighter shade: just enough at the top and bottom for the clock and Shield line. */
+private val PHOTO_SHADE = arrayOf(
+    0f to Color.Black.copy(alpha = 0.42f), 0.2f to Color.Transparent,
+    0.8f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.38f),
+)
+
+private fun bakePhotoShade(w: Int, h: Int): ImageBitmap {
+    val key = "photo $w x $h"
+    synchronized(slideshowShadeCache) { slideshowShadeCache[key]?.let { return it } }
+    val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+    val paint = android.graphics.Paint().apply { isDither = true }
+    paint.shader = android.graphics.LinearGradient(
+        0f, 0f, 0f, h.toFloat(),
+        PHOTO_SHADE.map { it.second.toArgb() }.toIntArray(), PHOTO_SHADE.map { it.first }.toFloatArray(),
+        android.graphics.Shader.TileMode.CLAMP,
+    )
+    android.graphics.Canvas(bmp).drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+    val img = bmp.asImageBitmap()
+    synchronized(slideshowShadeCache) { slideshowShadeCache[key] = img }
+    return img
+}
 
 /**
  * Painted by Android's own 2D engine with the exact gradients it replaces (same colours, same stops), so it

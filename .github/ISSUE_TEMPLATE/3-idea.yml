@@ -1,0 +1,12 @@
+name: Idea
+description: Suggest something for Veil.
+title: "Idea: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: And why it would make your TV better.
+    validations:
+      required: true

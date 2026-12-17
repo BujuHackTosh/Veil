@@ -263,7 +263,7 @@ private fun ClientIdForm(state: LauncherState) {
  * phone camera reads.
  */
 @Composable
-private fun QrCode(text: String, modifier: Modifier = Modifier) {
+internal fun QrCode(text: String, modifier: Modifier = Modifier) {
     val image = remember(text) {
         runCatching {
             val m = com.google.zxing.qrcode.QRCodeWriter().encode(

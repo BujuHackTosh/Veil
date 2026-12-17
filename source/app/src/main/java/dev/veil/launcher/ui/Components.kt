@@ -114,6 +114,8 @@ object VeilIcons {
             "a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
     )
     val Pause = icon("pause", "M9 5v14 M15 5v14")
+    val Bag = icon("bag", "M5.5 8h13l-1 11.5a1.5 1.5 0 0 1-1.5 1.5H8a1.5 1.5 0 0 1-1.5-1.5z M9 10.5V7a3 3 0 0 1 6 0v3.5")
+    val Download = icon("download", "M12 4v11 M7 10.5l5 5 5-5 M5 20h14")
     val Note = icon("note", "M9 18V5l12-2v13 M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0z M21 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0z")
     val Lyrics = icon("lyrics", "M4 6h16 M4 11h11 M4 16h14 M4 21h8")
     val ShieldOn = icon("shield-on", "M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z M9 12l2 2 4-4")
@@ -126,7 +128,9 @@ object VeilIcons {
     val HalfCircle = icon("half", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 3v18")
     val Star = icon("star", "M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z")
     val Pin2 = icon("pin2", "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z M12 7a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z")
+    val StarFilled = icon("star-filled", "M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z", filled = true)
     val Check = icon("check", "M5 12.5l4.5 4.5L19 7.5")
+    val Phone = icon("phone", "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z M11 18h2")
     val ChevronDown = icon("chevron-down", "M6 9l6 6 6-6")
     val Search = icon("search", "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z M20 20l-4-4")
 
@@ -185,8 +189,10 @@ fun TopBar(state: LauncherState, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(34.dp)) {
         Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
             VeilMenuAnchor(state)
+            Spacer(Modifier.width(10.dp))
+            StorePill(state)
             state.nowPlaying.track?.let { track ->
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(10.dp))
                 NowPlayingPill(track, onToggle = state.nowPlaying::togglePlayPause, onHold = { state.musicSheet = true })
             }
         }
@@ -196,7 +202,7 @@ fun TopBar(state: LauncherState, modifier: Modifier = Modifier) {
                 Spacer(Modifier.width(12.dp))
                 Icon(weatherIcon(w), contentDescription = null, modifier = Modifier.size(14.dp), tint = Veil.Text.copy(alpha = 0.9f))
                 Spacer(Modifier.width(4.dp))
-                Text("${w.tempC}°", fontSize = 14.sp, color = Veil.Text.copy(alpha = 0.9f))
+                Text(w.degrees, fontSize = 14.sp, color = Veil.Text.copy(alpha = 0.9f))
             }
         }
         Row(
@@ -305,6 +311,8 @@ private fun PrivacyPanel(state: LauncherState) {
             Text(
                 when {
                     on -> "Every lookup your TV makes is encrypted and filtered before it leaves the house. Ads and trackers never get an answer."
+                    paused && state.dnsResumeAt <= state.minuteTick ->
+                        "The pause is over. Ad blocking comes back on by itself as soon as the TV is online. Press OK to try now."
                     paused -> "Ad blocking is paused and raises itself again at $resumeTime (${minutesLeft(state)} min). Press OK to bring it back now."
                     else -> "Lookups go through your network's default DNS, so ads and trackers get through. Press OK to raise the veil."
                 },
@@ -406,6 +414,26 @@ internal fun weatherIcon(w: Weather.Now): ImageVector = when (w.kind) {
     Weather.Kind.THUNDER -> VeilIcons.Thunder
 }
 
+/** Opens the Store. A dot when updates wait for a press (apps the Store didn't install ask once). */
+@Composable
+private fun StorePill(state: LauncherState) {
+    val store = dev.veil.launcher.data.Store
+    val waiting by produceState(0, store.apps, store.changes, store.jobs.size) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.waiting() }
+    }
+    val failed = store.jobs.values.any { it.failed }
+    Pill(
+        onClick = { state.openStore() },
+        padding = PaddingValues(start = 9.dp, end = 11.dp, top = 6.dp, bottom = 6.dp), soundPitch = 1.12f,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Icon(VeilIcons.Bag, contentDescription = null, modifier = Modifier.size(12.dp), tint = LocalContentColor.current)
+            Text("Store", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            if (waiting > 0 || failed) Box(Modifier.size(6.dp).clip(CircleShape).background(Veil.Accent))
+        }
+    }
+}
+
 /**
  * "Now playing": OK toggles play/pause; holding OK opens a menu (open the app, or Veil Ambient).
  * The menu ignores the release of the press that opened it, so nothing is triggered by accident.
@@ -421,7 +449,8 @@ private fun NowPlayingPill(track: NowPlaying.Track, onToggle: () -> Unit, onHold
             if (art != null) Image(art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             else Icon(VeilIcons.Note, contentDescription = null, modifier = Modifier.size(12.dp), tint = LocalContentColor.current)
         }
-        Column(Modifier.widthIn(max = 170.dp)) {
+        // Narrow enough that veil + Store + this never reach the clock in the middle.
+        Column(Modifier.widthIn(max = 130.dp)) {
             Text(track.title, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             track.artist?.let { Text(it, fontSize = 8.sp, color = dimColor(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
@@ -450,6 +479,7 @@ private fun PrivacyPill(state: LauncherState, modifier: Modifier = Modifier) {
         state.dnsMessage != null -> state.dnsMessage!!
         state.dnsOn -> state.blockedToday?.let { "No ads · No tracking · ${NumberFormat.getIntegerInstance().format(it)} blocked" }
             ?: "No ads · No tracking"
+        state.dnsPaused && state.dnsResumeAt <= state.minuteTick -> "Ad blocking resumes when online"
         state.dnsPaused -> "Ad blocking paused · ${minutesLeft(state)} min"
         else -> "Ad blocking off"
     }

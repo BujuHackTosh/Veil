@@ -28,6 +28,13 @@ class MainActivity : ComponentActivity() {
         dev.veil.launcher.ui.Sfx.init(applicationContext)
         dev.veil.launcher.viz.VizSettings.load(applicationContext)
         state = LauncherState(applicationContext, lifecycleScope)
+        dev.veil.launcher.companion.CompanionServer.state = state
+        // "Updated to Veil x.y.z" once, after an official update.
+        getSharedPreferences("veil", MODE_PRIVATE).let { p ->
+            val last = p.getString("last_version", null)
+            if (BuildConfig.OFFICIAL && last != null && last != BuildConfig.VERSION_NAME) state.showToast("Updated to Veil ${BuildConfig.VERSION_NAME}")
+            if (last != BuildConfig.VERSION_NAME) p.edit().putString("last_version", BuildConfig.VERSION_NAME).apply()
+        }
         // No accessibility tree: Veil's own Home-button helper is an accessibility service, and while any
         // service is on, Compose rebuilds and re-sorts a screen-reader description of every element on
         // every animated frame (measured: ~70% of the main thread in music mode). Focus, navigation and
@@ -51,6 +58,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // Graphics "automatic": measure this TV once, the first time Home sits on screen for a while.
+        if (!dev.veil.launcher.data.Config.measured) lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) { measureGraphics() }
+        }
         // Idle check for Veil Ambient.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -60,6 +71,27 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * Watches 15 s of real frames on Home (backdrop drifting, nothing else going on). If more than 15% of
+     * them miss the 30 fps the drift needs, this TV gets lite graphics. Runs once; the Veil menu can
+     * override it.
+     */
+    private suspend fun measureGraphics() {
+        delay(8_000)
+        if (state.screen != Screen.HOME || state.ambient || dev.veil.launcher.data.Config.measured) return
+        var frames = 0; var slow = 0
+        val listener = android.view.Window.OnFrameMetricsAvailableListener { _, m, _ ->
+            frames++
+            if (m.getMetric(android.view.FrameMetrics.TOTAL_DURATION) > 34_000_000L) slow++
+        }
+        window.addOnFrameMetricsAvailableListener(listener, android.os.Handler(android.os.Looper.getMainLooper()))
+        try { delay(15_000) } finally { window.removeOnFrameMetricsAvailableListener(listener) }
+        if (state.screen != Screen.HOME || state.ambient || frames < 60) return // interrupted: try another time
+        val lite = slow * 100 / frames > 15
+        android.util.Log.i("VeilPerf", "graphics check: $slow of $frames frames slow -> ${if (lite) "lite" else "full"}")
+        dev.veil.launcher.data.Config.saveAutoLite(lite)
     }
 
     /** Screen off arms the wake-up intro; screen on plays it if Veil is what's showing. */
@@ -74,6 +106,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(screenReceiver) }
+        if (dev.veil.launcher.companion.CompanionServer.state === state) dev.veil.launcher.companion.CompanionServer.state = null
         super.onDestroy()
     }
 
@@ -87,10 +120,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        state.visible = true
         state.nowPlaying.start()
     }
 
     override fun onStop() {
+        // Ambient closes on return anyway (onResume → resetIdle); see LauncherState.visible.
+        state.visible = false
+        state.resetIdle()
         state.nowPlaying.stop()
         super.onStop()
     }
@@ -103,6 +140,10 @@ class MainActivity : ComponentActivity() {
         state.refreshExtras()
         state.refreshApps()
         state.refreshWatching()
+        state.inFront = true
+        state.refreshStore()
+        // After onNewIntent's "Home pressed", so the setup screen it asked for stays open.
+        if (dev.veil.launcher.data.Config.takeSetupRequest()) state.openSetup()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -120,6 +161,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        state.inFront = false
         checkFocusOnWindowFocus = true
     }
 

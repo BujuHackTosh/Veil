@@ -56,6 +56,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -245,7 +246,7 @@ private fun VeilPanel(state: LauncherState, firstItem: FocusRequester) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LauncherState.Player.entries.forEach { p ->
                     ModeChip(
-                        if (state.isInstalled(p)) p.title else "${p.title} (not installed)",
+                        if (state.isInstalled(p)) state.playerTitle(p) else "${p.title} (not installed)",
                         VeilIcons.Play, state.player == p, Modifier.weight(1f),
                     ) { state.choosePlayer(p) }
                 }
@@ -320,9 +321,32 @@ private fun VeilPanel(state: LauncherState, firstItem: FocusRequester) {
             MenuButton(
                 icon = if (w != null) weatherIcon(w) else VeilIcons.Pin2,
                 title = state.weatherPlace ?: "No location set",
-                subtitle = (w?.let { "${it.tempC}° now · " } ?: "") + "Change location",
+                subtitle = (w?.let { "${it.degrees} now · " } ?: "") + "Change location",
                 modifier = Modifier.focusRequester(weatherButton),
                 onClick = { state.weatherPicker = true },
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ModeChip("Celsius", VeilIcons.Sun, !state.fahrenheit, Modifier.weight(1f)) { state.chooseFahrenheit(false) }
+                ModeChip("Fahrenheit", VeilIcons.Sun, state.fahrenheit, Modifier.weight(1f)) { state.chooseFahrenheit(true) }
+            }
+        }
+
+        // Ambient slideshow
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionLabel("AMBIENT")
+            MenuButton(
+                icon = VeilIcons.Sparkle,
+                title = "Ambient pictures: " + if (state.ambientPhotos) "photos" else "Continue Watching",
+                subtitle = if (state.ambientPhotos) "Striking photos from wallhaven.cc, a new one every 30 s"
+                else "Artwork of what you're watching",
+                onClick = state::toggleAmbientPhotos,
+            )
+            // Your own photos (added from the phone companion's Photos tab) take turns with the others.
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val mine = androidx.compose.runtime.remember(dev.veil.launcher.data.MyPhotos.version) { dev.veil.launcher.data.MyPhotos.ids(ctx).size }
+            if (mine > 0) Text(
+                "Plus $mine of your own photo${if (mine == 1) "" else "s"}, added from your phone",
+                fontSize = 9.sp, color = Veil.Text.copy(alpha = 0.55f),
             )
         }
 
@@ -343,12 +367,53 @@ private fun VeilPanel(state: LauncherState, firstItem: FocusRequester) {
             )
         }
 
+        // Phone setup page and graphics level
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionLabel("SETUP")
+            MenuButton(
+                icon = VeilIcons.Gear,
+                title = "Set up from your phone",
+                subtitle = "Tracker, TMDB, ad blocking, theme… on your phone, over your Wi-Fi",
+                onClick = state::openSetup,
+            )
+            MenuButton(
+                icon = VeilIcons.Phone,
+                title = "Phone companion",
+                subtitle = dev.veil.launcher.companion.Phones.list.size.let {
+                    if (it == 0) "Pair your phone to use it with Veil" else "$it phone${if (it == 1) "" else "s"} paired · pair another or forget them"
+                },
+                onClick = state::openCompanion,
+            )
+            val g = dev.veil.launcher.data.Config.graphics
+            MenuButton(
+                icon = VeilIcons.Wave,
+                title = "Graphics: " + when (g) {
+                    "full" -> "full"
+                    "lite" -> "lite"
+                    else -> "automatic (" + (if (dev.veil.launcher.data.Config.lite) "lite" else "full") + ")"
+                },
+                subtitle = "Lite: a still Home backdrop and a lighter visualizer, for slower TVs",
+                onClick = {
+                    dev.veil.launcher.data.Config.chooseGraphics(
+                        when (g) { "auto" -> "full"; "full" -> "lite"; else -> "auto" },
+                    )
+                },
+            )
+        }
+
         // Update check (one small request a day to GitHub's public API)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("UPDATES")
             MenuButton(
                 icon = VeilIcons.Sparkle,
-                title = "Check for updates: " + if (state.updateCheck) "on" else "off",
+                title = if (state.updateChecking) "Checking for updates…" else "Check for updates now",
+                subtitle = "You have Veil ${dev.veil.launcher.BuildConfig.VERSION_NAME}" +
+                    (state.lastUpdateCheck.takeIf { it > 0 }?.let { " · last checked ${ago(it)}" } ?: ""),
+                onClick = state::checkForUpdateNow,
+            )
+            MenuButton(
+                icon = VeilIcons.Sparkle,
+                title = "Automatic check: " + if (state.updateCheck) "on" else "off",
                 subtitle = "Once a day, asks GitHub if a newer Veil is out. Nothing about you is sent",
                 onClick = state::toggleUpdateCheck,
             )
@@ -359,7 +424,7 @@ private fun VeilPanel(state: LauncherState, firstItem: FocusRequester) {
 }
 
 /** "today", "yesterday", "3 days ago", "2 weeks ago". */
-private fun ago(time: Long): String {
+internal fun ago(time: Long): String {
     val days = ((System.currentTimeMillis() - time) / 86_400_000L).coerceAtLeast(0)
     return when {
         days == 0L -> "today"
@@ -483,34 +548,72 @@ fun UpdateDialog(state: LauncherState) {
     val yours = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy")
         .format(java.time.Instant.ofEpochSecond(dev.veil.launcher.BuildConfig.SOURCE_TIME).atZone(java.time.ZoneId.systemDefault()))
     Dialog(onDismissRequest = { Sfx.back(); close() }) {
+        val several = u.notes.contains(dev.veil.launcher.data.UpdateCheck.HEADING)
         Column(
-            Modifier.width(400.dp).clip(RoundedCornerShape(20.dp)).background(Veil.Sheet)
+            Modifier.width(if (several) 470.dp else 400.dp).clip(RoundedCornerShape(20.dp)).background(Veil.Sheet)
                 .border(1.dp, Veil.Line, RoundedCornerShape(20.dp)).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(if (several) 8.dp else 10.dp),
         ) {
             Text("UPDATE AVAILABLE", fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = Veil.Accent)
             Text("A newer Veil is out", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
             Text(
-                "Published ${ago(u.time)}. Yours is from $yours.",
+                if (dev.veil.launcher.BuildConfig.OFFICIAL) "Version ${u.id.removePrefix("v")}, published ${ago(u.time)}. You have ${dev.veil.launcher.BuildConfig.VERSION_NAME}."
+                else "Published ${ago(u.time)}. Yours is from $yours.",
                 fontSize = 10.sp, color = Veil.Text.copy(alpha = 0.6f),
             )
-            if (u.title.isNotBlank()) {
+            // Releases: their notes ("Veil 3.0.6" as a title says nothing). Source builds: the commit message.
+            val whatsNew = u.notes.ifBlank { u.title.takeUnless { it == "Veil ${u.id.removePrefix("v")}" }.orEmpty() }
+            if (whatsNew.isNotBlank()) {
                 Spacer(Modifier.height(2.dp))
-                SectionLabel("WHAT'S NEW")
-                Text(u.title, fontSize = 12.sp, lineHeight = 17.sp)
+                SectionLabel(if (several) "WHAT'S NEW SINCE YOUR VERSION" else "WHAT'S NEW")
+                // Several versions: each under its number, in bold.
+                val h = dev.veil.launcher.data.UpdateCheck.HEADING
+                val text = androidx.compose.ui.text.buildAnnotatedString {
+                    whatsNew.lines().forEachIndexed { i, line ->
+                        if (i > 0) append("\n")
+                        if (line.startsWith(h)) withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = Veil.Accent)) {
+                            append("Veil " + line.removePrefix(h))
+                        } else append(line)
+                    }
+                }
+                Text(text, fontSize = if (several) 10.5.sp else 12.sp, lineHeight = if (several) 14.5.sp else 17.sp)
             }
-            Spacer(Modifier.height(2.dp))
-            SectionLabel("HOW TO UPDATE")
-            Text(
-                "Ask your AI agent to \"update Veil\" on the computer you installed it from. It follows the " +
-                    "Updating Veil steps in AGENT_INSTALL.md. Your settings and sign-in stay as they are.",
-                fontSize = 11.sp, lineHeight = 16.sp, color = Veil.Text.copy(alpha = 0.8f),
+            // The Veil phone app updates itself, but only when it's opened.
+            if (dev.veil.launcher.companion.Phones.list.any { !it.guest }) Text(
+                "Using the Veil app on your phone? Open it after this update and tap Update when it asks, so both stay in step.",
+                fontSize = 10.5.sp, lineHeight = 15.sp, color = Veil.Text.copy(alpha = 0.75f),
             )
+            Spacer(Modifier.height(2.dp))
+            val official = dev.veil.launcher.BuildConfig.OFFICIAL && u.apk != null
+            val upd = dev.veil.launcher.data.SelfUpdate
+            if (official) {
+                Text(
+                    "Installs in a minute. Your settings, sign-ins and home screen stay as they are.",
+                    fontSize = 11.sp, lineHeight = 16.sp, color = Veil.Text.copy(alpha = 0.8f),
+                )
+                upd.status?.let { msg ->
+                    Text(
+                        if (upd.busy && msg.startsWith("Downloading")) "Downloading… ${(upd.progress * 100).toInt()}%" else msg,
+                        fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Veil.Accent,
+                    )
+                }
+            } else {
+                SectionLabel("HOW TO UPDATE")
+                Text(
+                    "Ask your AI agent to \"update Veil\" on the computer you installed it from. It follows the " +
+                        "Updating Veil steps in AGENT_INSTALL.md. Your settings and sign-in stay as they are.",
+                    fontSize = 11.sp, lineHeight = 16.sp, color = Veil.Text.copy(alpha = 0.8f),
+                )
+            }
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (official) Pill(
+                    onClick = { if (!upd.busy) state.installUpdate() }, padding = PaddingValues(horizontal = 16.dp, vertical = 7.dp),
+                    modifier = Modifier.focusRequester(later),
+                ) { Text(if (upd.busy) "Updating…" else "Update now", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
                 Pill(
                     onClick = { close() }, padding = PaddingValues(horizontal = 16.dp, vertical = 7.dp),
-                    modifier = Modifier.focusRequester(later),
+                    modifier = if (official) Modifier else Modifier.focusRequester(later),
                 ) { Text("Remind me later", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
                 Pill(
                     // The menu hides it once focus has moved off the row (see VeilPanel).
@@ -521,7 +624,7 @@ fun UpdateDialog(state: LauncherState) {
             Text("Back to close", fontSize = 8.5.sp, color = Veil.Text.copy(alpha = 0.45f))
         }
     }
-    LaunchedEffect(Unit) { delay(120); runCatching { later.requestFocus() } }
+    LaunchedEffect(Unit) { dev.veil.launcher.data.SelfUpdate.clearIfIdle(); delay(120); runCatching { later.requestFocus() } }
 }
 
 /** Weather location search: the TV keyboard (with voice) opens right away; results update as you type. */

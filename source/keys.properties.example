@@ -11,8 +11,10 @@ TRAKT_REDIRECT_URI=
 SIMKL_CLIENT_ID=
 MDBLIST_CLIENT_ID=
 WETRAKR_CLIENT_ID=
-# TMDB API key (v3 "API Key") for artwork
+# TMDB (artwork): leave empty to use Veil's shared TMDB app (tmdb.properties). Only fill in to use your own
+# v3 "API Key" (it can also be pasted on the phone setup page).
 TMDB_KEY=
+# Everything below can also be set on the TV with the phone setup page (Veil menu → Set up from your phone).
 # Optional: NextDNS profile ID + API key for ad blocking via NextDNS and the blocked counter
 NEXTDNS_PROFILE=
 NEXTDNS_API_KEY=

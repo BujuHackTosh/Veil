@@ -1,9 +1,8 @@
 package dev.veil.launcher.data
 
-import dev.veil.launcher.BuildConfig
 import org.json.JSONObject
 
-/** Stats from the NextDNS analytics API. Only active when a profile and API key are configured. */
+/** Stats from the NextDNS analytics API. Only active when a profile and API key are set ([Config]). */
 object NextDnsStats {
     data class Details(
         val blocked: Int,
@@ -15,14 +14,14 @@ object NextDnsStats {
     )
 
     val enabled: Boolean
-        get() = BuildConfig.NEXTDNS_PROFILE.isNotBlank() && BuildConfig.NEXTDNS_API_KEY.isNotBlank()
+        get() = Config.nextDnsProfile.isNotBlank() && Config.nextDnsApiKey.isNotBlank()
 
     private fun get(path: String): JSONObject? {
         val (code, text) = runCatching {
             Http.call(
                 "GET",
-                "https://api.nextdns.io/profiles/${BuildConfig.NEXTDNS_PROFILE}$path",
-                mapOf("X-Api-Key" to BuildConfig.NEXTDNS_API_KEY),
+                "https://api.nextdns.io/profiles/${Config.nextDnsProfile}$path",
+                mapOf("X-Api-Key" to Config.nextDnsApiKey),
             )
         }.getOrNull() ?: return null
         return if (code == 200) runCatching { JSONObject(text) }.getOrNull() else null

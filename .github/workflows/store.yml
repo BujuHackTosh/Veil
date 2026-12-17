@@ -1,0 +1,59 @@
+# Builds the Veil Store's app list (store.json) from store/catalog.json and the apps' own GitHub releases,
+# and commits it to the "data" branch, where TVs read it. Each new APK is checked once here (SHA-256, pinned
+# signing key, package name) and its real version numbers are read, so TVs never have to ask GitHub's API.
+# A release that fails a check is held back: TVs keep seeing the app's previous version.
+name: Store
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  push:
+    branches: [main]
+    paths: ["store/**", ".github/workflows/store.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-branch
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: store
+
+      - name: Get the data branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git clone --quiet --depth 1 --branch data "$url" out 2>/dev/null; then :; else
+            git init --quiet -b data out && git -C out remote add origin "$url"
+          fi
+
+      - name: Build store.json
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          bt="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          export AAPT2="$bt/aapt2" APKSIGNER="$bt/apksigner"
+          python3 store/build.py store/catalog.json store.json out/store.json
+
+      - name: Commit to the data branch
+        run: |
+          set -eu
+          cp store.json out/
+          cd out
+          git add store.json
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "Store $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push --quiet origin data

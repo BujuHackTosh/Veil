@@ -36,6 +36,9 @@ fun VeilApp(state: LauncherState) {
             Screen.HOME -> Unit
             Screen.DRAWER -> { Sfx.back(); state.screen = Screen.HOME }
             Screen.CONNECT -> { Sfx.back(); state.connectBack() }
+            Screen.SETUP -> Unit // the phone setup stays until it's finished or skipped
+            Screen.COMPANION -> { Sfx.back(); state.screen = Screen.HOME }
+            Screen.STORE -> { Sfx.back(); state.screen = Screen.HOME }
         }
     }
     // Once Ambient fully covers the screen, stop drawing the page underneath it.
@@ -53,6 +56,9 @@ fun VeilApp(state: LauncherState) {
                 Screen.HOME -> HomeScreen(state)
                 Screen.DRAWER -> DrawerScreen(state)
                 Screen.CONNECT -> ConnectScreen(state)
+                Screen.SETUP -> SetupScreen(state)
+                Screen.COMPANION -> CompanionScreen(state)
+                Screen.STORE -> StoreScreen(state)
             }
         }
     }
@@ -79,8 +85,13 @@ fun VeilApp(state: LauncherState) {
     if (state.vizSettingsOpen) VizSettingsDialog(state)
     if (state.updateDialog) UpdateDialog(state)
 
+    // Your own photos from the phone companion (re-read when one is added or removed).
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    val myPhotos = androidx.compose.runtime.remember(dev.veil.launcher.data.MyPhotos.version) { dev.veil.launcher.data.MyPhotos.urls(appContext) }
+    val onlyMine = androidx.compose.runtime.remember(dev.veil.launcher.data.MyPhotos.version) { dev.veil.launcher.data.MyPhotos.onlyMine(appContext) }
     // Veil Ambient sits above everything; any button press (handled in MainActivity) dismisses it.
-    AnimatedVisibility(visible = state.ambient, enter = fadeIn(tween(900)), exit = fadeOut(tween(350))) {
+    // Not composed at all while Veil is hidden: a fade-out can't finish there (see LauncherState.visible).
+    if (state.visible) AnimatedVisibility(visible = state.ambient, enter = fadeIn(tween(900)), exit = fadeOut(tween(350))) {
         AmbientScreen(
             track = state.nowPlaying.track,
             items = state.items,
@@ -91,6 +102,9 @@ fun VeilApp(state: LauncherState) {
             weeklyBlocked = state.dnsWeekly?.blocked,
             seasonal = state.seasonal,
             lyrics = state.lyricsMusic,
+            photos = if (state.ambientPhotos && !(myPhotos.isNotEmpty() && onlyMine)) state.photos else emptyList(),
+            // "Photos" off in the Veil menu means the artwork of what you watch: your own photos too.
+            mine = if (state.ambientPhotos) myPhotos else emptyList(),
         )
     }
 

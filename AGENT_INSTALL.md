@@ -1,6 +1,11 @@
 # Installing Veil: instructions for the AI agent
 
 You are helping a person install **Veil**, a custom Android TV home screen, from the source in `source/`.
+
+> Official releases are published on this repo's Releases page and update themselves from inside Veil.
+> Building from source (this file) is for people who want to build it themselves or change the code. A
+> build from source is signed with this computer's own key, so it can't take official updates; switching
+> to an official release later means uninstalling first.
 Read this whole file before you start. `README.md` is the person's overview. Point them to it for what
 Veil does and why it needs each permission.
 
@@ -97,11 +102,15 @@ Show the person the script before you go on.
 
 ## 3. The person's keys
 
-Copy `source/keys.properties.example` to `source/keys.properties` and fill it in **with the person**.
-Walk them through getting each key:
+Copy `source/keys.properties.example` to `source/keys.properties`. **Nothing in it is required**: every
+setting below can also be chosen after installing, on the person's phone (Veil opens a setup page with a
+QR code on first start, and the Veil menu has *Set up from your phone*). Filling it in only builds the
+values in as defaults. Walk them through what they want:
 
-- **TMDB_KEY** (required, for artwork): themoviedb.org account → Settings → API → request a key
-  (Developer, personal use). Use the **v3 "API Key"**, not the long read-access token.
+- **TMDB_KEY** (artwork): **nothing to set up.** Leave it empty and the build uses Veil's shared TMDB app
+  (`source/tmdb.properties`, public on purpose). On the phone setup page the person can also sign in to
+  their TMDB account. Only if they insist on their own key: themoviedb.org → Settings → API, the
+  **v3 "API Key"**.
 - **Trakt, Simkl, MDBList or WeTrakr** (for *Continue watching*): **nothing to set up.** Leave the `TRAKT_*`,
   `SIMKL_CLIENT_ID`, `MDBLIST_CLIENT_ID` and `WETRAKR_CLIENT_ID` lines empty and the build uses Veil's shared apps
   (`source/trakt.properties`, `simkl.properties`, `mdblist.properties`, `wetrakr.properties`; public on purpose, TV sign-in apps
@@ -222,17 +231,15 @@ adb shell dumpsys gfxinfo dev.veil.launcher | grep -E "Total frames|Janky frames
 - Moving between cards around 5% jank is normal.
 - Visualizer: `VeilViz` should report ~30 fps.
 
-### Lite mode (only for you, the agent; use only if needed)
+### Lite graphics (automatic)
 
-There is a build switch for slow TVs. **It is off by default. Keep it off unless measurements show the TV
-can't keep up**, for example Home or card navigation consistently above ~15% janky frames, or the visualizer
-well below 25 fps. If so, explain the trade-off to the person and ask before turning it on. It changes:
+Veil picks this itself: the first time Home sits idle it measures 15 s of frames, and if more than 15% are
+slow it switches to lite graphics; the visualizer also switches if it stays below 22 fps. Lite means:
 - the visualizer renders at 640x360 instead of 960x540, with a smaller internal buffer (softer, about half the work);
 - the slow pan/zoom of the Home backdrop is switched off (the artwork stays still).
 
-To turn it on, add `LITE_MODE=true` to `source/keys.properties`, rebuild, `adb install -r`, then measure
-again to confirm it helped. To turn it off, remove the line (or set `false`) and rebuild. Don't mention it in
-`README.md`.
+The person can override it in the Veil menu (*Graphics: automatic / full / lite*). Logs: `adb logcat -s VeilPerf`.
+`LITE_MODE=true` in `keys.properties` still works as a built-in default.
 
 Before lite mode, or instead of it, the person can lower **Trails** and **Glow** in the visualizer settings.
 

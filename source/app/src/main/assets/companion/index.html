@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#15171C">
+<meta name="referrer" content="no-referrer">
+<title>Veil companion</title>
+<style>
+  :root { --bg: #15171C; --accent: #D9FF6B; --text: #F4F5F7; --ink: #111318; --glass: rgba(255,255,255,.07);
+          --glass2: rgba(255,255,255,.12); --line: rgba(255,255,255,.14); --dim: rgba(244,245,247,.62); --ok: #7BE495; --bad: #FF8A80; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+  body::before { content: ""; position: fixed; inset: -20% -10% auto; height: 60vh; pointer-events: none; z-index: 0;
+    background: radial-gradient(60% 60% at 50% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%); }
+  header, main { position: relative; z-index: 1; width: 100%; max-width: 560px; margin: 0 auto; padding: 0 20px; }
+  header { padding-top: max(18px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 10px; }
+  .mark { font-weight: 800; letter-spacing: -.04em; font-size: 22px; }
+  .mark i { font-style: normal; color: var(--accent); }
+  .device { margin-left: auto; font-size: 12px; color: var(--dim); background: var(--glass); border: 1px solid var(--line);
+    padding: 4px 10px; border-radius: 99px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+  .device:empty { display: none; }
+  .gear { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--glass); color: var(--text);
+    display: grid; place-items: center; padding: 0; cursor: pointer; flex: none; }
+  .gear[hidden], .card[hidden] { display: none; }
+  .device:empty + .gear { margin-left: auto; }
+  .gear svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  main { flex: 1; padding-bottom: max(40px, env(safe-area-inset-bottom)); }
+  .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .14em; color: var(--accent); text-transform: uppercase; margin: 26px 0 6px; }
+  h1 { font-size: 30px; line-height: 1.12; letter-spacing: -.03em; margin: 0 0 10px; font-weight: 800; }
+  p.lead { color: var(--dim); margin: 0 0 22px; }
+  .view { display: none; animation: in .35s ease; }
+  .view.on { display: block; }
+  @keyframes in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .card { background: var(--glass); border: 1px solid var(--line); border-radius: 20px; padding: 16px; margin-bottom: 12px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 99px;
+    padding: 14px 22px; font: 700 16px/1 inherit; cursor: pointer; transition: transform .1s, opacity .2s; }
+  .btn:active { transform: scale(.97); }
+  .btn.primary { background: var(--accent); color: var(--ink); }
+  .btn.ghost { background: var(--glass2); color: var(--text); }
+  .btn.wide { width: 100%; }
+  .btn[disabled] { opacity: .5; }
+  label.f { display: block; font-size: 13px; color: var(--dim); margin: 0 0 6px; }
+  input[type=text], input[type=search] { -webkit-appearance: none; appearance: none; width: 100%; font: 16px/1.2 inherit; color: var(--text);
+    background: rgba(0,0,0,.25); border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px; outline: none; }
+  input:focus { border-color: var(--accent); }
+  input[type=search]::-webkit-search-decoration { -webkit-appearance: none; }
+  input[type=search]::placeholder { color: var(--dim); }
+  .hint { font-size: 13px; color: var(--dim); margin-top: 10px; }
+  .err { color: var(--bad); font-size: 14px; margin-top: 10px; display: none; }
+  .tv { display: flex; gap: 14px; align-items: center; }
+  .tv .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ok); flex: none;
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--ok) 20%, transparent); }
+  .tv b { display: block; } .tv small { color: var(--dim); font-size: 13px; }
+  .steps { margin: 0; padding-left: 20px; color: var(--dim); } .steps li { margin: 4px 0; } .steps b { color: var(--text); }
+  .spin { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent);
+    animation: sp .8s linear infinite; margin: 40px auto; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .sec { font-size: 11px; font-weight: 700; letter-spacing: .14em; color: var(--dim); text-transform: uppercase; margin: 26px 0 10px; }
+  /* Now playing */
+  .np { position: relative; overflow: hidden; border-radius: 24px; border: 1px solid var(--line); background: var(--glass); padding: 18px; }
+  .np .bg { position: absolute; inset: -30px; background-size: cover; background-position: center; filter: blur(40px) saturate(1.4);
+    opacity: .35; transition: background-image .4s; pointer-events: none; }
+  .np > * { position: relative; }
+  .np .art { width: 100%; aspect-ratio: 1; max-width: 340px; margin: 0 auto 16px; border-radius: 18px; overflow: hidden;
+    background: var(--glass2); display: grid; place-items: center; box-shadow: 0 18px 40px rgba(0,0,0,.35); }
+  .np .art.wide { aspect-ratio: 16/9; max-width: none; }
+  .np .art img { width: 100%; height: 100%; object-fit: cover; display: none; }
+  .np .art.has img { display: block; } .np .art.has svg { display: none; }
+  .np .art svg { width: 56px; height: 56px; opacity: .35; }
+  .np .app { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+  .np .title { font-size: 22px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; margin: 4px 0 2px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .np .artist { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seek { margin: 16px 0 4px; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: none; margin: 0; --p: 0%; }
+  input[type=range]::-webkit-slider-runnable-track { height: 5px; border-radius: 5px;
+    background: linear-gradient(to right, var(--text) var(--p), var(--glass2) var(--p)); }
+  input[type=range]::-moz-range-track { height: 5px; border-radius: 5px; background: var(--glass2); }
+  input[type=range]::-moz-range-progress { height: 5px; border-radius: 5px; background: var(--text); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--text); margin-top: -5.5px; border: 0; }
+  input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--text); border: 0; }
+  input[type=range][disabled] { opacity: .4; }
+  .times { display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .ctl { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 10px; }
+  .ib { width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--glass2); color: var(--text); display: grid;
+    place-items: center; cursor: pointer; transition: transform .1s, opacity .2s; flex: none; padding: 0; }
+  .ib:active { transform: scale(.92); }
+  .ib svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .ib.big { width: 72px; height: 72px; background: var(--accent); color: var(--ink); }
+  .ib.big svg { width: 30px; height: 30px; fill: currentColor; stroke: none; }
+  .ib.small { width: 44px; height: 44px; }
+  .ib .n { font: 700 10px/1 inherit; position: absolute; }
+  .ib.jump { position: relative; }
+  .ib[hidden] { display: none; }
+  .vol { display: flex; align-items: center; gap: 12px; }
+  .vol .lbl { flex: 1; } .vol .lbl b { display: block; } .vol .lbl small { color: var(--dim); font-size: 13px; }
+  .ib.on { background: var(--accent); color: var(--ink); }
+  .none { color: var(--dim); text-align: center; padding: 26px 16px; }
+  /* Tabs */
+  body.tabs main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .tab { display: none; } .tab.on { display: block; animation: in .3s ease; }
+  nav.bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: none; justify-content: center; gap: 6px;
+    padding: 10px 12px max(10px, env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--bg) 82%, transparent);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-top: 1px solid var(--line); }
+  body.tabs nav.bar { display: flex; }
+  nav.bar button { flex: 1; max-width: 150px; border: 0; background: none; color: var(--dim); font: 600 12px/1 inherit; padding: 6px 4px;
+    display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; border-radius: 14px; }
+  nav.bar button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  nav.bar button.on { color: var(--accent); }
+  /* Continue Watching */
+  .cw { display: grid; gap: 12px; }
+  .wi { display: block; width: 100%; padding: 0; border: 1px solid var(--line); background: var(--glass); color: inherit; text-align: left;
+    border-radius: 18px; overflow: hidden; cursor: pointer; font: inherit; transition: transform .1s; }
+  .wi:active { transform: scale(.985); }
+  .wi .pic { position: relative; aspect-ratio: 16/9; background: var(--glass2) center/cover no-repeat; }
+  .wi .pb { position: absolute; left: 12px; right: 12px; bottom: 10px; height: 4px; border-radius: 4px; background: rgba(0,0,0,.45); overflow: hidden; }
+  .wi .pb i { display: block; height: 100%; background: var(--accent); }
+  .wi .badge { position: absolute; left: 10px; top: 10px; background: var(--accent); color: var(--ink); font: 800 11px/1 inherit;
+    letter-spacing: .06em; text-transform: uppercase; padding: 5px 8px; border-radius: 8px; }
+  .wi .txt { padding: 12px 14px 14px; } .wi b { display: block; font-size: 17px; }
+  .wi small { display: block; color: var(--dim); font-size: 13px; margin-top: 2px; }
+  .muted { color: var(--dim); font-size: 14px; }
+  /* Search */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+  .hit { padding: 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+  .hit .pic { aspect-ratio: 2/3; border-radius: 14px; background: var(--glass2) center/cover no-repeat; display: grid; place-items: center;
+    font-size: 12px; color: var(--dim); padding: 8px; text-align: center; }
+  .hit b { display: block; font-size: 13px; line-height: 1.25; margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .hit small { color: var(--dim); font-size: 12px; }
+  /* Action sheet */
+  .shade { position: fixed; inset: 0; z-index: 10; background: rgba(0,0,0,.5); display: none; align-items: flex-end; justify-content: center; }
+  .shade.on { display: flex; animation: fade .2s ease; }
+  @keyframes fade { from { opacity: 0; } }
+  .sheet { width: 100%; max-width: 560px; background: color-mix(in srgb, var(--bg) 92%, white 8%); border-radius: 24px 24px 0 0;
+    padding: 20px 20px max(20px, env(safe-area-inset-bottom)); animation: up .25s ease; }
+  @keyframes up { from { transform: translateY(40px); } }
+  .sheet h3 { margin: 0 0 2px; font-size: 20px; letter-spacing: -.02em; } .sheet .sub { color: var(--dim); font-size: 14px; margin-bottom: 8px; }
+  .sheet .ov { color: var(--dim); font-size: 14px; margin: 8px 0 14px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .sheet .btn { margin-top: 8px; }
+  .toast { position: fixed; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20;
+    background: var(--text); color: var(--ink); font-weight: 600; font-size: 14px; padding: 10px 16px; border-radius: 99px;
+    max-width: 90vw; display: none; text-align: center; }
+  .toast.on { display: block; animation: in .25s ease; }
+  /* Typing */
+  .fstat { display: flex; gap: 10px; align-items: center; font-size: 14px; color: var(--dim); margin-bottom: 12px; }
+  .fstat::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--glass2); flex: none; }
+  .fstat.on { color: var(--text); } .fstat.on::before { background: var(--ok); }
+  #tx { font-size: 18px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .keys .btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  /* D-pad */
+  .pad { position: relative; width: min(78vw, 290px); aspect-ratio: 1; margin: 6px auto 16px; border-radius: 50%;
+    background: var(--glass); border: 1px solid var(--line); }
+  .pad button { position: absolute; border: 0; background: none; color: var(--text); cursor: pointer; display: grid; place-items: center;
+    touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; border-radius: 22px; transition: background .1s; }
+  .pad button.down { background: var(--glass2); }
+  .pad button svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+  .pad .u { left: 33%; right: 33%; top: 2%; height: 31%; } .pad .d { left: 33%; right: 33%; bottom: 2%; height: 31%; }
+  .pad .l { top: 33%; bottom: 33%; left: 2%; width: 31%; } .pad .r { top: 33%; bottom: 33%; right: 2%; width: 31%; }
+  .pad .ok { left: 31%; top: 31%; width: 38%; height: 38%; border-radius: 50%; background: var(--accent); color: var(--ink);
+    font: 800 18px/1 inherit; letter-spacing: .04em; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+  .pad .ok.down { background: var(--accent); transform: scale(.94); }
+  .keys button { touch-action: manipulation; }
+  /* Photos */
+  .switch { display: flex; align-items: center; gap: 14px; }
+  .switch div { flex: 1; } .switch b { display: block; } .switch small { color: var(--dim); font-size: 13px; }
+  .tg { width: 52px; height: 30px; border-radius: 99px; background: var(--glass2); border: 0; position: relative; cursor: pointer; flex: none; transition: background .2s; }
+  .tg::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--text); transition: transform .2s; }
+  .tg.on { background: var(--accent); } .tg.on::after { transform: translateX(22px); background: var(--ink); }
+  .pgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 14px; }
+  .pgrid button { aspect-ratio: 1; border: 0; padding: 0; border-radius: 10px; background: var(--glass2) center/cover no-repeat; cursor: pointer;
+    position: relative; transition: transform .12s; }
+  .pgrid.sel button::after { content: ""; position: absolute; right: 7px; top: 7px; width: 22px; height: 22px; border-radius: 50%;
+    border: 2px solid #fff; background: rgba(0,0,0,.3); box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+  .pgrid.sel button.on { transform: scale(.9); }
+  .pgrid.sel button.on::after { background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23111318' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat; border-color: var(--accent); }
+  .row[hidden], .pgrid button[hidden], .pad[hidden], p[hidden] { display: none; }
+  .btn.small { padding: 9px 14px; font-size: 14px; }
+  label.btn input { display: none; }
+  /* More */
+  .list { display: grid; gap: 8px; }
+  .item { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer;
+    background: var(--glass); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; }
+  .item:active { transform: scale(.99); }
+  .item .ic { width: 38px; height: 38px; border-radius: 12px; background: var(--glass2); display: grid; place-items: center; flex: none; }
+  .item .ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .item b { display: block; } .item small { display: block; color: var(--dim); font-size: 13px; margin-top: 1px; }
+  .item .chev { margin-left: auto; color: var(--dim); }
+  .backlink { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--accent); font: 600 15px/1 inherit;
+    padding: 18px 0 0; cursor: pointer; }
+  .big { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+  .bars { display: flex; align-items: flex-end; gap: 8px; height: 110px; margin-top: 12px; }
+  .bars div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+  .bars i { display: block; width: 100%; border-radius: 6px 6px 3px 3px; background: var(--accent); min-height: 3px; }
+  .bars span { font-size: 11px; color: var(--dim); }
+  .kv { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .kv:last-child { border-bottom: 0; } .kv span:first-child { color: var(--dim); } .kv span:last-child { text-align: right; }
+  .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .chips button { border: 1px solid var(--line); background: var(--glass); color: var(--text); font: 600 15px/1 inherit; padding: 14px 6px;
+    border-radius: 14px; cursor: pointer; }
+  .chips button.on { background: var(--accent); color: var(--ink); border-color: var(--accent); }
+  .sl { margin: 6px 0 14px; } .sl label { display: flex; justify-content: space-between; font-size: 14px; color: var(--dim); margin-bottom: 2px; }
+  .seg2 { display: flex; background: var(--glass); border: 1px solid var(--line); border-radius: 99px; padding: 4px; gap: 4px; }
+  .seg2 button { flex: 1; border: 0; background: none; color: var(--text); font: 600 14px/1 inherit; padding: 11px 6px; border-radius: 99px; cursor: pointer; }
+  .seg2 button.on { background: var(--accent); color: var(--ink); }
+  .qr { width: min(70vw, 260px); margin: 6px auto 12px; border-radius: 16px; overflow: hidden; background: #fff; padding: 6px; }
+  .qr svg { display: block; width: 100%; height: auto; }
+  .badge2 { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); background: var(--accent);
+    border-radius: 6px; padding: 3px 6px; margin-left: 6px; vertical-align: 2px; }
+  /* Apps on the Remote tab */
+  .apps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .apps button { border: 0; padding: 0; background: var(--glass2) center/cover no-repeat; aspect-ratio: 16/9; border-radius: 12px; cursor: pointer;
+    color: var(--text); font: 600 12px/1.2 inherit; display: grid; place-items: end start; overflow: hidden; }
+  .apps button span { padding: 6px 8px; background: linear-gradient(transparent, rgba(0,0,0,.6)); width: 100%; text-align: left; }
+  .apps button.img span { display: none; }
+  .keys3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .keys3 .btn { padding: 14px 8px; }
+  .keys3 .btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  /* Lyrics */
+  .lyr { margin-top: 16px; max-height: 260px; overflow: hidden; position: relative; mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+    -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
+  .lyr .in2 { transition: transform .45s ease; padding: 100px 0; }
+  .lyr p { margin: 0; padding: 5px 0; font-size: 19px; font-weight: 700; line-height: 1.3; color: color-mix(in srgb, var(--text) 38%, transparent); transition: color .3s; }
+  .lyr p.on { color: var(--text); }
+  .lyr.plain p { color: var(--text); font-weight: 500; font-size: 16px; }
+  .lyrbtn { margin-top: 12px; display: flex; justify-content: center; }
+  nav.bar button[hidden], .lyrbtn[hidden] { display: none; }
+  .foot { margin-top: 34px; padding-top: 18px; border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<header><div class="mark">Veil<i>.</i></div><div class="device" id="device"></div>
+  <button class="gear" id="app-menu" aria-label="Settings" hidden><svg viewBox="0 0 24 24"><path d="M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></header>
+<main>
+  <div class="view on" id="v-load"><div class="spin"></div></div>
+
+  <!-- First visit, from the TV's QR code -->
+  <div class="view" id="v-pair">
+    <div class="eyebrow" id="pair-eyebrow">Phone companion</div>
+    <h1 id="pair-title">Pair this phone with your TV</h1>
+    <p class="lead" id="pair-lead">You only do this once. After that, this page talks straight to the TV over your Wi-Fi, never over the internet.</p>
+    <div class="card">
+      <label class="f" for="name">Name this phone (shown on the TV)</label>
+      <input type="text" id="name" maxlength="40" autocomplete="off" autocapitalize="words">
+      <div class="err" id="pair-err"></div>
+    </div>
+    <button class="btn primary wide" id="pair">Pair</button>
+  </div>
+
+  <!-- Paired -->
+  <div class="view" id="v-home">
+   <div class="tab" id="t-np">
+    <div class="sec">Now playing</div>
+    <div class="np" id="np" hidden>
+      <div class="bg" id="np-bg"></div>
+      <div class="art" id="np-art"><img id="np-img" alt=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0zM21 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0z"/></svg></div>
+      <div class="app" id="np-app"></div>
+      <div class="title" id="np-title"></div>
+      <div class="artist" id="np-artist"></div>
+      <div class="seek"><input type="range" id="np-seek" min="0" max="1000" value="0" aria-label="Position"></div>
+      <div class="times"><span id="np-cur">0:00</span><span id="np-dur"></span></div>
+      <div class="ctl">
+        <button class="ib" id="b-prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M19 20L9 12l10-8z" fill="currentColor"/><path d="M5 19V5"/></svg></button>
+        <button class="ib jump" id="b-back" aria-label="Back 10 seconds"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg><span class="n">10</span></button>
+        <button class="ib big" id="b-play" aria-label="Play or pause"><svg viewBox="0 0 24 24" id="i-play"><path d="M7 4l13 8-13 8z"/></svg></button>
+        <button class="ib jump" id="b-fwd" aria-label="Forward 30 seconds"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg><span class="n">30</span></button>
+        <button class="ib" id="b-next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M5 4l10 8-10 8z" fill="currentColor"/><path d="M19 5v14"/></svg></button>
+      </div>
+    </div>
+    <div class="lyrbtn" id="lyr-row" hidden><button class="btn ghost small" id="lyr-btn">Lyrics</button></div>
+    <div class="lyr" id="lyr" hidden><div class="in2" id="lyr-in"></div></div>
+    <div class="card none" id="np-none">Nothing is playing on the TV right now.</div>
+
+    <div class="sec">Volume</div>
+    <div class="card vol">
+      <div class="lbl"><b>TV volume</b><small id="vol-note">Changes the volume of your TV or speakers</small></div>
+      <button class="ib small" id="v-mute" aria-label="Mute"><svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M16 9l5 6M21 9l-5 6"/></svg></button>
+      <button class="ib small" id="v-down" aria-label="Volume down"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+      <button class="ib small" id="v-up" aria-label="Volume up"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button>
+    </div>
+
+    <div class="foot">
+      <div class="tv"><span class="dot"></span><div><b id="tv-name">Your TV</b><small id="phone-name"></small></div></div>
+      <p class="hint" id="bm-hint">Bookmark this page to come back to it. If the TV's address changes, scan the code on the TV again.</p>
+      <button class="btn ghost" id="unpair" style="margin-top:8px">Unpair this phone</button>
+    </div>
+   </div>
+
+   <div class="tab" id="t-cw">
+    <div class="sec" id="cw-head">Continue Watching</div>
+    <div class="cw" id="cw"></div>
+    <p class="muted" id="cw-note"></p>
+   </div>
+
+   <div class="tab" id="t-type">
+    <div class="sec">Remote</div>
+    <p class="muted" id="nopad" hidden>The arrow buttons need Android 13 or newer on the TV. Back, Home and typing still work.</p>
+    <div class="pad" id="pad">
+      <button class="u" data-k="up" aria-label="Up"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+      <button class="l" data-k="left" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button class="ok" data-k="ok" aria-label="OK">OK</button>
+      <button class="r" data-k="right" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="d" data-k="down" aria-label="Down"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+    </div>
+    <div class="keys3">
+      <button class="btn ghost" id="k-back"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Back</button>
+      <button class="btn ghost" id="k-home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+      <button class="btn ghost" id="k-amb"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>Ambient</button>
+    </div>
+    <div class="sec">Type on the TV</div>
+    <div class="card">
+      <div class="fstat" id="f-stat">Select a text field on the TV with the remote</div>
+      <input type="text" id="tx" placeholder="Type here" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+      <div class="row2"><button class="btn ghost" id="tx-clear">Clear</button><button class="btn primary" id="tx-enter">Search</button></div>
+    </div>
+    <p class="hint">What you type appears in the TV's text field as you type. Search presses the keyboard's Enter.</p>
+    <div class="sec">Apps on the TV</div>
+    <div class="apps" id="apps"></div>
+    <p class="muted" id="apps-note"></p>
+   </div>
+
+   <div class="tab" id="t-photos">
+    <button class="backlink" data-back>‹ More</button>
+    <div class="sec">Your photos in Ambient</div>
+    <p class="lead" style="margin-bottom:16px">They take turns with the Wallhaven photos in Ambient and the screensaver. They're kept on the TV only, without their location or camera details.</p>
+    <label class="btn primary wide" id="p-add-l"><input type="file" id="p-add" accept="image/*" multiple>Add photos</label>
+    <p class="muted" id="p-note"></p>
+    <div class="card switch" style="margin-top:12px"><div><b>Only my photos</b><small>Leave out the Wallhaven photos</small></div><button class="tg" id="p-only" aria-label="Only my photos"></button></div>
+    <div class="row" style="margin-top:16px; justify-content:space-between">
+      <button class="btn ghost small" id="p-sel">Select</button>
+      <span class="row" id="p-selbar" hidden><button class="btn ghost small" id="p-all">Select all</button><button class="btn primary small" id="p-del" disabled>Remove</button></span>
+    </div>
+    <div class="pgrid" id="p-grid"></div>
+   </div>
+
+   <div class="tab" id="t-more">
+    <div class="sec">More</div>
+    <div class="list">
+      <button class="item" data-go="settings"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"/></svg></span><span><b>Settings</b><small>Tracker, player, theme, weather, music…</small></span><span class="chev">›</span></button>
+      <button class="item" data-go="dns"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg></span><span><b>Ad blocking</b><small id="m-dns">…</small></span><span class="chev">›</span></button>
+      <button class="item" data-go="sleep"><span class="ic"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span><span><b>Sleep timer</b><small id="m-sleep">Off</small></span><span class="chev">›</span></button>
+      <button class="item" data-go="viz"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 12h2l2-6 3 12 3-9 2 5 2-2h4"/></svg></span><span><b>Music & visualizer</b><small>Style, presets, sensitivity, lyrics</small></span><span class="chev">›</span></button>
+      <button class="item" data-go="photos"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 16l5-5 4 4 3-3 6 6"/></svg></span><span><b>Your photos</b><small>In Ambient and the screensaver</small></span><span class="chev">›</span></button>
+      <button class="item" data-go="phones"><span class="ic"><svg viewBox="0 0 24 24"><path d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2"/></svg></span><span><b>Phones & guests</b><small>Paired phones, invite a guest</small></span><span class="chev">›</span></button>
+      <button class="item" data-go="backup"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></span><span><b>Backup & restore</b><small>Your Veil settings as a file</small></span><span class="chev">›</span></button>
+      <button class="item" data-go="status"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 11v6M12 7.5h.01"/></svg></span><span><b>About this TV & app</b><small id="m-status">Versions and updates</small></span><span class="chev">›</span></button>
+    </div>
+   </div>
+
+   <div class="tab" id="t-dns">
+    <button class="backlink" data-back>‹ More</button>
+    <div class="sec">Ad blocking</div>
+    <div class="card">
+      <div class="switch"><div><b class="big" id="d-state">…</b><small id="d-sub"></small></div><button class="tg" id="d-tg" aria-label="Ad blocking"></button></div>
+      <div class="chips" style="margin-top:14px"><button data-pause="15">Pause 15 min</button><button data-pause="60">Pause 1 h</button><button data-pause="240">Pause 4 h</button></div>
+    </div>
+    <div id="d-stats"></div>
+   </div>
+
+   <div class="tab" id="t-sleep">
+    <button class="backlink" data-back>‹ More</button>
+    <div class="sec">Sleep timer</div>
+    <div class="card" id="sl-on" hidden><div class="big" id="sl-left"></div><small class="muted" id="sl-at"></small>
+      <div style="margin-top:14px"><button class="btn ghost wide" id="sl-cancel">Turn off</button></div></div>
+    <p class="lead" style="margin:6px 0 14px">What's playing pauses, then the TV goes to standby.</p>
+    <div class="chips"><button data-min="15">15 min</button><button data-min="30">30 min</button><button data-min="45">45 min</button>
+      <button data-min="60">1 hour</button><button data-min="90">1½ hours</button><button data-min="120">2 hours</button></div>
+    <button class="btn ghost wide" id="sl-end" style="margin-top:10px">When this episode or movie ends</button>
+   </div>
+
+   <div class="tab" id="t-viz">
+    <button class="backlink" data-back>‹ More</button>
+    <div class="sec">Music on the TV</div>
+    <div class="seg2" id="v-style"><button data-s="veil">Album art</button><button data-s="viz">Visualizer</button></div>
+    <p class="hint" id="v-note"></p>
+    <div class="card" id="v-art" style="margin-top:12px">
+      <div class="switch"><div><b>Lyrics next to the album art</b><small>Synced lyrics, when the song has them</small></div><button class="tg" id="v-artlyr"></button></div>
+    </div>
+    <div id="v-ctl">
+      <button class="btn primary wide" id="v-next" style="margin:14px 0 6px">Next visualizer preset</button>
+      <div class="card" style="margin-top:12px" id="v-sliders"></div>
+      <div class="card">
+        <div class="switch"><div><b>Clean screen</b><small>Only the visualizer; text shows when a song starts</small></div><button class="tg" data-vt="clean"></button></div>
+        <div class="switch" style="margin-top:12px"><div><b>Lyrics</b><small>Synced lyrics over the visualizer</small></div><button class="tg" data-vt="lyrics"></button></div>
+      </div>
+      <button class="btn ghost wide" id="v-reset">Reset to defaults</button>
+    </div>
+   </div>
+
+   <div class="tab" id="t-phones">
+    <button class="backlink" data-back>‹ More</button>
+    <div class="sec">Invite a guest</div>
+    <div class="card">
+      <p class="muted" style="margin:0 0 10px">A guest can see what's playing, use the remote and search. Not your settings, history or photos.</p>
+      <div class="chips"><button data-gh="3">3 hours</button><button data-gh="24">1 day</button><button data-gh="168">1 week</button></div>
+      <div id="g-qr" hidden><div class="qr" id="g-svg"></div><p class="muted" style="text-align:center;margin:0">Let your guest scan this within 15 minutes. It works once.</p>
+        <button class="btn ghost wide" id="g-share" style="margin-top:10px">Share the link instead</button></div>
+    </div>
+    <div class="sec">Paired phones</div>
+    <div class="list" id="ph-list"></div>
+   </div>
+
+   <div class="tab" id="t-backup">
+    <button class="backlink" data-back>‹ More</button>
+    <div class="sec">Backup & restore</div>
+    <p class="lead">Your Veil settings in one small file: theme, pins, player, weather, music, Ambient… Sign-ins and API keys are never in it.</p>
+    <button class="btn primary wide" id="b-save">Save a backup</button>
+    <label class="btn ghost wide" style="margin-top:10px"><input type="file" id="b-file" accept="application/json,.json">Restore from a backup</label>
+    <p class="hint">Restoring replaces these settings on the TV and restarts Veil (a few seconds).</p>
+   </div>
+
+   <div class="tab" id="t-status">
+    <button class="backlink" data-back>‹ More</button>
+    <div id="st-app" hidden>
+      <div class="sec">Veil app on this phone</div>
+      <div class="card"><div class="big" id="st-appv"></div><p class="muted" style="margin:6px 0 12px">Updates come from GitHub, like Veil on the TV.</p>
+        <button class="btn ghost wide" id="st-appcheck">Check app for updates</button></div>
+    </div>
+    <div class="sec">Veil on the TV</div>
+    <div class="card" id="st-up"></div>
+    <div class="sec">This TV</div>
+    <div class="card" id="st-tv"></div>
+   </div>
+
+   <div class="tab" id="t-search">
+    <div class="sec">Search</div>
+    <input type="search" id="q" placeholder="Movies and shows" autocomplete="off" enterkeyhint="search">
+    <p class="muted" id="s-note"></p>
+    <div class="grid" id="hits"></div>
+    <p class="hint">Search by TMDB. Tap a title to open it on the TV.</p>
+   </div>
+  </div>
+
+  <!-- Not paired (or forgotten on the TV) -->
+  <div class="view" id="v-lost">
+    <div class="eyebrow">Phone companion</div>
+    <h1 id="lost-title">Pair this phone first</h1>
+    <p class="lead" id="lost-text">Scan the code on the TV with your phone's camera:</p>
+    <div class="card" id="lost-steps"><ol class="steps"><li>On the TV, open the Veil menu (top left of Home)</li><li>Choose <b>Phone companion</b></li><li>Scan the code with this phone</li></ol></div>
+    <div class="card">
+      <label class="f" for="pin">Or enter the 6-digit code shown under it</label>
+      <div class="row" style="flex-wrap:nowrap"><input type="text" id="pin" inputmode="numeric" maxlength="7" autocomplete="one-time-code" placeholder="123 456" style="letter-spacing:.2em;font-size:20px">
+      <button class="btn primary" id="pin-go">Pair</button></div>
+      <div class="err" id="lost-err"></div>
+    </div>
+  </div>
+
+  <!-- A link shared from another app (the Veil phone app's Share to TV) -->
+  <div class="view" id="v-share">
+    <div class="eyebrow">Share to TV</div>
+    <h1 id="share-title">Sending to your TV…</h1>
+    <p class="lead" id="share-text"></p>
+    <button class="btn primary wide" id="share-done" hidden>Done</button>
+  </div>
+</main>
+<nav class="bar" id="bar">
+  <button data-t="np"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0zM21 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0z"/></svg>Playing</button>
+  <button data-t="cw"><svg viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 21h8M10 9.5v4l3.5-2z"/></svg>Watch</button>
+  <button data-t="type"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7.5l-1.8 1.8M12 7.5l1.8 1.8M12 16.5l-1.8-1.8M12 16.5l1.8-1.8M12 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3z"/></svg>Remote</button>
+  <button data-t="search"><svg viewBox="0 0 24 24"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM20 20l-4-4"/></svg>Search</button>
+  <button data-t="more"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.2"/></svg>More</button>
+</nav>
+<div class="shade" id="shade"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+(() => {
+  const KEY = 'veil.companion';
+  const $ = id => document.getElementById(id);
+  // Inside the Veil phone app (Android): it opens straight to this page once paired, and keeps its installer in Settings.
+  const inApp = !!(window.VeilApp && typeof VeilApp.paired === 'function');
+  const app = (fn, ...args) => { try { if (inApp && VeilApp[fn]) VeilApp[fn](...args); } catch (_) {} };
+  const show = v => { document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === 'v-' + v)); document.body.classList.toggle('tabs', v === 'home'); };
+  // In the app the pairing is kept by the app (this page's storage belongs to one TV address, and the TV's
+  // address can change); in a browser, in this page's storage.
+  const appKeeps = inApp && typeof VeilApp.getToken === 'function';
+  const local = () => { try { return localStorage.getItem(KEY); } catch (_) { return null; } };
+  if (appKeeps && !VeilApp.getToken() && local()) { try { VeilApp.setToken(local()); } catch (_) {} } // paired before the app kept it
+  const token = () => { if (appKeeps) { try { return VeilApp.getToken() || null; } catch (_) { return null; } } return local(); };
+  const setToken = t => {
+    if (appKeeps) { try { VeilApp.setToken(t || ''); } catch (_) {} }
+    try { t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY); } catch (_) {}
+  };
+
+  async function api(path, body) {
+    const h = { 'Content-Type': 'application/json' };
+    const t = token(); if (t) h.Authorization = 'Bearer ' + t;
+    const r = await fetch(path, { method: body === undefined ? 'GET' : 'POST', headers: h, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) { setToken(null); throw Object.assign(new Error('unpaired'), { unpaired: true }); }
+    return j;
+  }
+
+  function look(j) {
+    if (!j || !j.look) return;
+    const s = document.documentElement.style;
+    if (j.look.bg) { s.setProperty('--bg', j.look.bg); document.querySelector('meta[name=theme-color]').content = j.look.bg; app('look', j.look.bg); }
+    if (j.look.accent) s.setProperty('--accent', j.look.accent);
+  }
+
+  let isGuest = false, noPad = false;
+  function home(j) {
+    isGuest = !!j.guest;
+    document.querySelectorAll('#bar button').forEach(b => b.hidden = isGuest && !['np', 'type', 'search'].includes(b.dataset.t));
+    if (isGuest) $('unpair').textContent = 'Leave';
+    if (!isGuest) app('paired', true);
+    if (j.id) app('tvId', j.id);
+    noPad = j.dpad === false;
+    $('pad').hidden = noPad;
+    $('nopad').hidden = !noPad;
+    look(j);
+    $('device').textContent = j.tv || '';
+    $('tv-name').textContent = j.tv || 'Your TV';
+    $('phone-name').textContent = j.guest ? 'Guest until ' + new Date(j.expires).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : (j.phone ? 'Paired as ' + j.phone : '');
+    if (pendingShare) return doShare();
+    show('home');
+    if (!document.querySelector('.tab.on')) {
+      let t = null; try { t = localStorage.getItem(KEY + '.tab'); } catch (_) {}
+      tab(t || 'np');
+    }
+    poll();
+  }
+
+  // ---- Tabs ----
+  let cur = 'np';
+  const SUB = ['photos', 'dns', 'sleep', 'viz', 'phones', 'backup', 'status'];
+  function tab(t) {
+    if (isGuest && !['np', 'type', 'search'].includes(t)) t = 'np';
+    cur = t;
+    document.querySelectorAll('.tab').forEach(e => e.classList.toggle('on', e.id === 't-' + t));
+    const nav = SUB.includes(t) ? 'more' : t;
+    document.querySelectorAll('#bar button').forEach(b => b.classList.toggle('on', b.dataset.t === nav));
+    if (t === 'more') loadMore();
+    if (t === 'dns') loadDns();
+    if (t === 'sleep') loadSleep();
+    if (t === 'viz') loadViz();
+    if (t === 'phones') loadPhones();
+    if (t === 'status') loadStatus();
+    if (t === 'type') loadApps();
+    try { localStorage.setItem(KEY + '.tab', t); } catch (_) {}
+    if (t === 'cw') loadCw();
+    if (t === 'np') poll();
+    if (t === 'type') typePoll();
+    if (t === 'photos') loadPhotos();
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('#bar button').forEach(b => b.onclick = () => tab(b.dataset.t));
+
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const cssUrl = u => u && /^https:\/\/image\.tmdb\.org\//.test(u) ? 'url("' + u.replace(/["\\]/g, '') + '")' : '';
+  let toastT = null;
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3000); }
+
+  // ---- Action sheet ----
+  function sheet(title, sub, overview, actions) {
+    const el = $('sheet'); el.innerHTML = '';
+    const h = document.createElement('h3'); h.textContent = title; el.append(h);
+    if (sub) { const d = document.createElement('div'); d.className = 'sub'; d.textContent = sub; el.append(d); }
+    if (overview) { const d = document.createElement('div'); d.className = 'ov'; d.textContent = overview; el.append(d); }
+    actions.concat([{ label: 'Cancel', ghost: true }]).forEach(a => {
+      const b = document.createElement('button'); b.className = 'btn wide ' + (a.ghost ? 'ghost' : 'primary'); b.textContent = a.label;
+      b.onclick = () => { closeSheet(); if (a.run) a.run(); }; el.append(b);
+    });
+    $('shade').classList.add('on');
+  }
+  const closeSheet = () => $('shade').classList.remove('on');
+  $('shade').onclick = e => { if (e.target === $('shade')) closeSheet(); };
+
+  // ---- Continue Watching (the TV's own row, from the tracker chosen on the TV) ----
+  let cwTimer = null;
+  async function loadCw() {
+    clearTimeout(cwTimer);
+    if (cur !== 'cw' || document.hidden) return;
+    let j;
+    try { j = await api('/api/cw'); } catch (e) { if (e.unpaired) return lost(); $('cw-note').textContent = "Couldn't reach the TV."; return; }
+    const list = $('cw'), note = $('cw-note');
+    if (j.error && !j.items) { list.innerHTML = ''; note.textContent = j.error; return; }
+    $('cw-head').textContent = j.connected ? 'Continue Watching \u00b7 ' + j.service : 'Continue Watching';
+    if (!j.connected) { list.innerHTML = ''; note.textContent = 'No tracker connected yet. On the TV, choose Connect a tracker on Home.'; return; }
+    note.textContent = j.error ? j.error : (j.items.length ? 'Tap to play on the TV in ' + j.player + '.' : (j.loading ? 'Loading\u2026' : 'Nothing to continue right now.'));
+    list.innerHTML = j.items.map((it, i) =>
+      '<button class="wi" data-i="' + i + '"><div class="pic" style="background-image:' + esc(cssUrl(it.image)) + '">' +
+      (it.isNew ? '<span class="badge">New</span>' : '') +
+      (it.progress > 0 ? '<div class="pb"><i style="width:' + Math.round(it.progress * 100) + '%"></i></div>' : '') +
+      '</div><div class="txt"><b>' + esc(it.title) + '</b><small>' + esc(it.movie ? it.left : it.line + ' \u00b7 ' + it.left) + '</small></div></button>').join('');
+    list.querySelectorAll('.wi').forEach(b => b.onclick = () => {
+      const it = j.items[+b.dataset.i];
+      sheet(it.title, it.movie ? it.left : it.line, '', [
+        { label: 'Play on TV', run: () => cwDo(it, 'play', 'Opening in ' + j.player + '\u2026') },
+        { label: 'Mark as watched', ghost: true, run: () => cwDo(it, 'watched', 'Marked as watched') },
+        { label: 'Remove from Continue Watching', ghost: true, run: () => cwDo(it, 'remove', 'Removed') },
+      ]);
+    });
+    if (j.loading) cwTimer = setTimeout(loadCw, 1500);
+  }
+  async function cwDo(it, what, done) {
+    try { const r = await api('/api/cw', { do: what, key: it.key }); toast(r.error || done); } catch (_) { toast("Couldn't reach the TV"); }
+    setTimeout(loadCw, 1500);
+  }
+
+  // ---- Typing into the TV's focused text field ----
+  let typeT = null, lastKey = 0, fieldSig = null, pending = null, sending = false;
+  async function typePoll() {
+    clearTimeout(typeT);
+    if (cur !== 'type' || document.hidden) return;
+    try {
+      const j = await api('/api/type');
+      const st = $('f-stat'), tx = $('tx');
+      // The box follows the TV's field, except while you're typing (a short pause hands it back to the TV).
+      const idle = Date.now() - lastKey > 1200 && pending === null && !sending;
+      const set = v => { if (idle && tx.value !== v) tx.value = v; };
+      if (j.error) { st.className = 'fstat'; st.textContent = j.error; fieldSig = null; set(''); }
+      else if (!j.field) { st.className = 'fstat'; st.textContent = 'No text field selected. Some apps, like YouTube, draw their own keyboard: use the D-pad there.'; fieldSig = null; set(''); }
+      else {
+        st.className = 'fstat on';
+        st.textContent = j.password ? 'Typing into a password field' : 'Typing into ' + (j.hint ? '\u201c' + j.hint + '\u201d' : 'a text field');
+        tx.type = j.password ? 'password' : 'text';
+        // A password field never shows its text: the box is only emptied when you move to another field.
+        const sig = j.hint + '|' + j.password;
+        if (!j.password) set(j.text || '');
+        else if (sig !== fieldSig) set('');
+        fieldSig = sig;
+      }
+    } catch (e) { if (e.unpaired) return lost(); }
+    typeT = setTimeout(typePoll, 1000);
+  }
+  // Sends the latest text only, one request at a time (fast typing never arrives out of order).
+  async function flush() {
+    if (sending || pending === null) return;
+    sending = true;
+    while (pending !== null) {
+      const body = pending; pending = null;
+      try { const r = await api('/api/type', body); if (r.error === 'nofield' && (body.do === 'text' || body.do === 'enter')) { $('f-stat').className = 'fstat'; $('f-stat').textContent = 'Select a text field on the TV with the remote'; } else if (r.error) toast(r.error); } catch (_) {}
+    }
+    sending = false;
+  }
+  const typeDo = body => { pending = body; flush(); };
+  let txT = null;
+  $('tx').oninput = () => { lastKey = Date.now(); clearTimeout(txT); txT = setTimeout(() => typeDo({ do: 'text', text: $('tx').value }), 150); };
+  async function enter() {
+    clearTimeout(txT);
+    pending = { do: 'text', text: $('tx').value }; await flush();
+    typeDo({ do: 'enter' });
+  }
+  $('tx').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); enter(); } };
+  $('tx-enter').onclick = enter;
+  $('tx-clear').onclick = () => { $('tx').value = ''; lastKey = Date.now(); typeDo({ do: 'text', text: '' }); $('tx').focus(); };
+  // Remote buttons: every press is sent, in order (never merged like typing). A held arrow repeats.
+  const keyQ = []; let keyBusy = false;
+  async function pump() {
+    if (keyBusy) return; keyBusy = true;
+    while (keyQ.length) {
+      const k = keyQ.shift();
+      try {
+        const r = await api('/api/type', k);
+        if (r.error === 'nodpad') { keyQ.length = 0; noPad = true; $('pad').hidden = true; $('nopad').hidden = false; }
+        else if (r.error && r.error !== 'nofield') { toast(r.error); keyQ.length = 0; }
+      }
+      catch (e) { keyQ.length = 0; if (e.unpaired) { keyBusy = false; return lost(); } toast("Couldn't reach the TV"); }
+    }
+    keyBusy = false;
+  }
+  const press = body => { if (keyQ.length < 4) keyQ.push(body); if (navigator.vibrate) navigator.vibrate(8); pump(); };
+  $('k-back').onclick = () => press({ do: 'back' });
+  $('k-home').onclick = () => press({ do: 'home' });
+  document.querySelectorAll('#pad button').forEach(b => {
+    let rep = null, hold = null;
+    const stop = () => { clearTimeout(hold); clearInterval(rep); b.classList.remove('down'); };
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault(); b.classList.add('down');
+      press({ do: 'dpad', key: b.dataset.k });
+      if (b.dataset.k !== 'ok') hold = setTimeout(() => { rep = setInterval(() => { if (!keyQ.length) press({ do: 'dpad', key: b.dataset.k }); }, 140); }, 450);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => b.addEventListener(ev, stop));
+    b.addEventListener('contextmenu', e => e.preventDefault());
+  });
+
+  // ---- Your photos in Ambient ----
+  const thumbs = {};
+  let photoState = { items: [], onlyMine: false, max: 300 };
+  async function loadPhotos(j) {
+    try { j = j || await api('/api/photos'); } catch (e) { if (e.unpaired) return lost(); $('p-note').textContent = "Couldn't reach the TV."; return; }
+    if (j.error) { $('p-note').textContent = j.error; return; }
+    photoState = j;
+    $('p-only').classList.toggle('on', !!j.onlyMine);
+    if (!busyUpload) $('p-note').textContent = j.items.length ? j.items.length + ' of ' + j.max + ' photos on the TV' : 'No photos yet.';
+    const grid = $('p-grid');
+    grid.innerHTML = j.items.map(id => '<button data-id="' + esc(id) + '" aria-label="Photo"></button>').join('');
+    selected.forEach(id => { if (!j.items.includes(id)) selected.delete(id); });
+    $('p-sel').hidden = !j.items.length && !selecting;
+    if (!j.items.length) setSelecting(false);
+    grid.querySelectorAll('button').forEach(b => {
+      const id = b.dataset.id;
+      b.classList.toggle('on', selected.has(id));
+      b.onclick = () => {
+        if (selecting) { selected.has(id) ? selected.delete(id) : selected.add(id); b.classList.toggle('on', selected.has(id)); selBar(); return; }
+        sheet('Photo', '', '', [{ label: 'Remove from the TV', run: async () => { loadPhotos(await api('/api/photos', { do: 'delete', ids: [id] })); } }]);
+      };
+      if (thumbs[id]) b.style.backgroundImage = 'url(' + thumbs[id] + ')';
+    });
+    // Small copies, four at a time (the page can't send its key with a plain <img>).
+    const todo = j.items.filter(id => !thumbs[id]);
+    const worker = async () => {
+      while (todo.length) {
+        const id = todo.shift();
+        try {
+          const r = await fetch('/api/photos/thumb?id=' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + token() } });
+          if (!r.ok) continue;
+          thumbs[id] = URL.createObjectURL(await r.blob());
+          const b = grid.querySelector('button[data-id="' + id + '"]'); if (b) b.style.backgroundImage = 'url(' + thumbs[id] + ')';
+        } catch (_) {}
+      }
+    };
+    for (let i = 0; i < 4; i++) worker();
+  }
+  // Select several and remove them together.
+  const selected = new Set(); let selecting = false;
+  function selBar() {
+    const n = selected.size;
+    $('p-del').disabled = !n; $('p-del').textContent = n ? 'Remove ' + n : 'Remove';
+    $('p-all').textContent = n && n === photoState.items.length ? 'Select none' : 'Select all';
+  }
+  function setSelecting(on) {
+    selecting = on; if (!on) selected.clear();
+    $('p-grid').classList.toggle('sel', on);
+    $('p-selbar').hidden = !on; $('p-sel').textContent = on ? 'Done' : 'Select';
+    $('p-grid').querySelectorAll('button').forEach(b => b.classList.toggle('on', selected.has(b.dataset.id)));
+    selBar();
+  }
+  $('p-sel').onclick = () => setSelecting(!selecting);
+  $('p-all').onclick = () => {
+    if (selected.size === photoState.items.length) selected.clear(); else photoState.items.forEach(id => selected.add(id));
+    setSelecting(true);
+  };
+  $('p-del').onclick = () => {
+    const ids = Array.from(selected), n = ids.length;
+    if (!n) return;
+    sheet('Remove ' + n + ' photo' + (n === 1 ? '' : 's') + '?', 'They\u2019re deleted from the TV.', '', [{ label: 'Remove ' + n, run: async () => {
+      try { const j = await api('/api/photos', { do: 'delete', ids }); setSelecting(false); loadPhotos(j); toast(n === 1 ? 'Photo removed' : n + ' photos removed'); }
+      catch (_) { toast("Couldn't reach the TV"); }
+    } }]);
+  };
+  $('p-only').onclick = async () => { try { loadPhotos(await api('/api/photos', { do: 'only', on: !photoState.onlyMine })); } catch (_) { toast("Couldn't reach the TV"); } };
+
+  // Shrunk on the phone first (just enough to fill the TV screen), so uploads are quick; the TV re-encodes it once more.
+  async function shrink(file) {
+    try {
+      const img = await createImageBitmap(file);
+      const s = Math.min(1, Math.max(1920 / img.width, 1080 / img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      img.close && img.close();
+      return await new Promise(res => c.toBlob(b => res(b || file), 'image/jpeg', 0.92));
+    } catch (_) { return file; }
+  }
+  let busyUpload = false;
+  $('p-add').onchange = async () => {
+    const files = Array.from($('p-add').files || []); $('p-add').value = '';
+    if (!files.length || busyUpload) return;
+    busyUpload = true; let done = 0, failed = 0, lastErr = '';
+    for (const f of files) {
+      $('p-note').textContent = 'Sending ' + (done + failed + 1) + ' of ' + files.length + '\u2026';
+      try {
+        const body = await shrink(f);
+        const r = await fetch('/api/photos/upload', { method: 'POST', headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'image/jpeg' }, body });
+        const j = await r.json().catch(() => ({}));
+        if (j.id) done++; else { failed++; lastErr = j.error || ''; if (/up to/.test(lastErr)) break; }
+      } catch (_) { failed++; lastErr = "Couldn't reach the TV"; }
+    }
+    busyUpload = false;
+    await loadPhotos();
+    if (failed) toast((done ? done + ' added, ' : '') + failed + ' not added' + (lastErr ? ': ' + lastErr : ''));
+    else toast(done === 1 ? 'Photo added' : done + ' photos added');
+  };
+
+  // ---- More: the list and its pages ----
+  document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => tab('more'));
+  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
+    if (b.dataset.go === 'settings') { location.href = '/setup'; return; }
+    tab(b.dataset.go);
+  });
+  const fmtTime = ms => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const nf = n => Number(n).toLocaleString();
+  async function loadMore() {
+    try {
+      const d = await api('/api/dns');
+      $('m-dns').textContent = !d.available ? 'Not available on this TV' : d.on ? 'On \u00b7 ' + d.provider + (d.stats && d.stats.today != null ? ' \u00b7 ' + nf(d.stats.today) + ' blocked today' : '')
+        : d.paused ? 'Paused until ' + fmtTime(d.resumeAt) : 'Off';
+      const sl = await api('/api/sleep');
+      $('m-sleep').textContent = sl.at ? 'TV sleeps at ' + fmtTime(sl.at) : 'Off';
+      const st = await api('/api/status');
+      let appV = ''; try { if (inApp && VeilApp.appVersion) appV = ' \u00b7 app ' + VeilApp.appVersion(); } catch (_) {}
+      $('m-status').textContent = st.update ? 'TV update available: ' + st.update.title : 'TV ' + st.version + appV;
+    } catch (e) { if (e.unpaired) lost(); }
+  }
+
+  // Ad blocking
+  // The switch answers at once; the TV finishes the change (turning on checks the network first) and the page
+  // follows until it's done. The NextDNS numbers load on their own.
+  let dnsPoll = null, dnsWant = null, dnsTries = 0;
+  async function loadDns(j) {
+    try { j = j || await api('/api/dns'); } catch (e) { if (e.unpaired) return lost(); return; }
+    drawDnsState(j);
+    try { drawDnsStats(await api('/api/dns?stats=1')); } catch (_) {}
+  }
+  function drawDnsState(j) {
+    if (j.error) { $('d-state').textContent = j.error; return; }
+    clearTimeout(dnsPoll);
+    // Still busy (or not there yet): show where it's going and look again shortly.
+    if ((j.busy || (dnsWant !== null && j.on !== dnsWant && !j.paused && !j.message)) && ++dnsTries < 20) {
+      dnsPoll = setTimeout(async () => { try { drawDnsState(await api('/api/dns')); } catch (_) {} }, 600);
+      if (dnsWant !== null) return;
+    } else { dnsWant = null; dnsTries = 0; }
+    $('d-tg').classList.toggle('on', !!j.on);
+    $('d-state').textContent = !j.available ? 'Not available' : j.on ? 'On' : j.paused ? 'Paused' : 'Off';
+    $('d-sub').textContent = j.message || (j.on ? 'Blocking ads and trackers with ' + j.provider : j.paused ? 'Back on at ' + fmtTime(j.resumeAt) : 'Ads and trackers aren\u2019t blocked');
+  }
+  function drawDnsStats(j) {
+    const st = j.stats, box = $('d-stats');
+    if (!st || st.today == null) { box.innerHTML = j.provider === 'AdGuard DNS' ? '<p class="hint">Numbers need NextDNS (Settings \u2192 Ad blocking).</p>' : ''; return; }
+    const max = Math.max(1, ...(st.days || []).map(d => d.count));
+    box.innerHTML = '<div class="sec">Today</div><div class="card"><div class="big">' + nf(st.today) + ' blocked</div><small class="muted">of ' + nf(st.total) + ' lookups' +
+      (st.encrypted >= 0 ? ' \u00b7 ' + st.encrypted + '% encrypted' : '') + '</small>' +
+      (st.top && st.top.length ? '<div style="margin-top:12px">' + st.top.map(t => '<div class="kv"><span>' + esc(t.name) + '</span><span>' + nf(t.count) + '</span></div>').join('') + '</div>' : '') + '</div>' +
+      (st.days ? '<div class="sec">This week \u00b7 ' + nf(st.week) + ' blocked</div><div class="card"><div class="bars">' +
+        st.days.map(d => '<div><i style="height:' + Math.round(d.count / max * 100) + '%"></i><span>' + esc(d.day) + '</span></div>').join('') + '</div>' +
+        (st.topTracker ? '<p class="hint">Most blocked: ' + esc(st.topTracker) + '</p>' : '') + '</div>' : '');
+  }
+  const dnsDo = async body => { try { drawDnsState(await api('/api/dns', body)); } catch (_) { dnsWant = null; toast("Couldn't reach the TV"); } };
+  $('d-tg').onclick = () => {
+    const on = !$('d-tg').classList.contains('on');
+    dnsWant = on;
+    $('d-tg').classList.toggle('on', on);
+    $('d-state').textContent = on ? 'On' : 'Off';
+    $('d-sub').textContent = on ? 'Turning on\u2026 (checking the network)' : 'Turning off\u2026';
+    dnsDo({ do: on ? 'on' : 'off' });
+  };
+  document.querySelectorAll('[data-pause]').forEach(b => b.onclick = () => {
+    dnsWant = false;
+    $('d-tg').classList.remove('on'); $('d-state').textContent = 'Paused'; $('d-sub').textContent = 'Pausing\u2026';
+    dnsDo({ do: 'pause', minutes: +b.dataset.pause });
+  });
+
+  // Sleep timer
+  let slTimer = null;
+  function drawSleep(j) {
+    clearInterval(slTimer);
+    $('sl-on').hidden = !j.at;
+    if (!j.at) return;
+    const tick = () => {
+      const left = Math.max(0, j.at - Date.now()), m = Math.ceil(left / 60000);
+      $('sl-left').textContent = m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min';
+      $('sl-at').textContent = (j.endOfShow ? 'When this ends \u00b7 ' : '') + 'The TV sleeps at ' + fmtTime(j.at);
+      if (!left) { clearInterval(slTimer); $('sl-on').hidden = true; }
+    };
+    tick(); slTimer = setInterval(tick, 15000);
+  }
+  async function loadSleep() { try { drawSleep(await api('/api/sleep')); } catch (e) { if (e.unpaired) lost(); } }
+  const sleepDo = async body => { try { const j = await api('/api/sleep', body); if (j.error) toast(j.error); else { drawSleep(j); toast(j.at ? 'Sleep timer set' : 'Sleep timer off'); } } catch (_) { toast("Couldn't reach the TV"); } };
+  document.querySelectorAll('[data-min]').forEach(b => b.onclick = () => sleepDo({ minutes: +b.dataset.min }));
+  $('sl-end').onclick = () => sleepDo({ endOfShow: true });
+  $('sl-cancel').onclick = () => sleepDo({ minutes: 0 });
+
+  // Music and visualizer
+  const VZ = [['sensitivity', 'Sensitivity', 0.25, 3, 0.05], ['motion', 'Motion', 0.5, 2, 0.05], ['trails', 'Trails', 0, 1, 0.05],
+    ['glow', 'Glow', 0, 1, 0.05], ['tint', 'Theme colour', 0, 1, 0.05], ['brightness', 'Brightness', 0, 1, 0.05], ['presetSeconds', 'Seconds per preset', 10, 120, 5]];
+  let vz = null, vzT = {};
+  function drawViz(j) {
+    vz = j;
+    document.querySelectorAll('#v-style button').forEach(b => b.classList.toggle('on', b.dataset.s === j.style));
+    $('v-note').textContent = !j.supported ? 'This TV can\u2019t run the visualizer.' : !j.allowed ? 'The visualizer needs microphone access for Veil (the installer gives it).' :
+      j.style === 'viz' ? 'Shown in Ambient while music plays.' : 'Ambient shows the album art while music plays.';
+    $('v-ctl').hidden = !(j.supported && j.style === 'viz');
+    $('v-art').hidden = j.style === 'viz';
+    $('v-artlyr').classList.toggle('on', !!j.artLyrics);
+    document.querySelectorAll('[data-vt]').forEach(b => b.classList.toggle('on', !!j[b.dataset.vt]));
+    if (!$('v-sliders').children.length) {
+      $('v-sliders').innerHTML = VZ.map(([k, l, mn, mx, st]) => '<div class="sl"><label><span>' + l + '</span><span id="vv-' + k + '"></span></label><input type="range" id="vr-' + k + '" min="' + mn + '" max="' + mx + '" step="' + st + '"></div>').join('');
+      VZ.forEach(([k, , mn, mx]) => {
+        const r = $('vr-' + k);
+        r.oninput = () => {
+          $('vv-' + k).textContent = k === 'presetSeconds' ? r.value + ' s' : Math.round((r.value - mn) / (mx - mn) * 100) + '%';
+          r.style.setProperty('--p', (r.value - mn) / (mx - mn) * 100 + '%');
+          clearTimeout(vzT[k]); vzT[k] = setTimeout(() => api('/api/viz', { do: 'set', key: k, value: +r.value }).catch(() => {}), 250);
+        };
+      });
+    }
+    VZ.forEach(([k, , mn, mx]) => { const r = $('vr-' + k); r.value = j[k]; r.oninput && (r.style.setProperty('--p', (j[k] - mn) / (mx - mn) * 100 + '%'), $('vv-' + k).textContent = k === 'presetSeconds' ? Math.round(j[k]) + ' s' : Math.round((j[k] - mn) / (mx - mn) * 100) + '%'); });
+  }
+  async function loadViz() { try { drawViz(await api('/api/viz')); } catch (e) { if (e.unpaired) lost(); } }
+  const vizDo = async body => { try { drawViz(await api('/api/viz', body)); } catch (_) { toast("Couldn't reach the TV"); } };
+  document.querySelectorAll('#v-style button').forEach(b => b.onclick = () => vizDo({ do: 'style', style: b.dataset.s }));
+  document.querySelectorAll('[data-vt]').forEach(b => b.onclick = () => vizDo({ do: 'set', key: b.dataset.vt, value: !(vz && vz[b.dataset.vt]) }));
+  $('v-artlyr').onclick = () => vizDo({ do: 'artLyrics', value: !(vz && vz.artLyrics) });
+  $('v-next').onclick = () => { vizDo({ do: 'next' }); toast('Next preset'); };
+  $('v-reset').onclick = () => vizDo({ do: 'reset' });
+
+  // Phones and guests
+  async function loadPhones(j) {
+    try { j = j || await api('/api/phones'); } catch (e) { if (e.unpaired) return lost(); return; }
+    const box = $('ph-list');
+    box.innerHTML = j.phones.map(p => '<div class="item" style="cursor:default"><span class="ic"><svg viewBox="0 0 24 24"><path d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2"/></svg></span><span><b>' + esc(p.name) +
+      (p.guest ? '<span class="badge2">Guest</span>' : '') + '</b><small>' + (p.me ? 'This phone' : p.guest ? 'Until ' + new Date(p.expires).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : 'Last used ' + new Date(p.seen).toLocaleDateString()) + '</small></span>' +
+      (p.me ? '' : '<button class="btn ghost small" style="margin-left:auto" data-forget="' + esc(p.id) + '">Forget</button>') + '</div>').join('');
+    box.querySelectorAll('[data-forget]').forEach(b => b.onclick = async () => { try { loadPhones(await api('/api/phones', { do: 'forget', id: b.dataset.forget })); toast('Forgotten'); } catch (_) {} });
+  }
+  let guestUrl = '';
+  document.querySelectorAll('[data-gh]').forEach(b => b.onclick = async () => {
+    document.querySelectorAll('[data-gh]').forEach(x => x.classList.toggle('on', x === b));
+    try {
+      const j = await api('/api/guest', { hours: +b.dataset.gh });
+      if (j.error) return toast(j.error);
+      guestUrl = j.url; $('g-svg').innerHTML = j.svg; $('g-qr').hidden = false;
+    } catch (_) { toast("Couldn't reach the TV"); }
+  });
+  $('g-share').onclick = async () => {
+    const text = 'Use my TV (Veil): ' + guestUrl + ' (same Wi-Fi, works once, for 15 minutes)';
+    if (inApp && VeilApp.share) return app('share', text);
+    if (navigator.share) { try { await navigator.share({ text }); } catch (_) {} return; }
+    try { await navigator.clipboard.writeText(guestUrl); toast('Link copied'); } catch (_) { prompt('Guest link', guestUrl); }
+  };
+
+  // Backup and restore
+  $('b-save').onclick = async () => {
+    try {
+      const r = await fetch('/api/backup', { headers: { Authorization: 'Bearer ' + token() } });
+      const text = await r.text();
+      const name = 'veil-settings-' + new Date().toISOString().slice(0, 10) + '.json';
+      if (inApp && VeilApp.save) return app('save', name, text);
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name;
+      document.body.append(a); a.click(); a.remove();
+    } catch (_) { toast("Couldn't reach the TV"); }
+  };
+  $('b-file').onchange = async () => {
+    const f = $('b-file').files[0]; $('b-file').value = '';
+    if (!f) return;
+    const text = await f.text();
+    sheet('Restore this backup?', f.name, 'The TV\u2019s Veil settings are replaced and Veil restarts.', [{ label: 'Restore', run: async () => {
+      try {
+        const r = await fetch('/api/restore', { method: 'POST', headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' }, body: text });
+        const j = await r.json();
+        toast(j.error || 'Restored. Veil is restarting on the TV');
+      } catch (_) { toast("Couldn't reach the TV"); }
+    } }]);
+  };
+
+  // About this TV and updates
+  if (inApp && VeilApp.appVersion) {
+    $('st-app').hidden = false;
+    try { $('st-appv').textContent = 'Veil app ' + VeilApp.appVersion(); } catch (_) {}
+    $('st-appcheck').onclick = () => app('checkAppUpdate');
+  }
+  async function loadStatus(j) {
+    try { j = j || await api('/api/status'); } catch (e) { if (e.unpaired) return lost(); return; }
+    if (j.error) { $('st-up').textContent = j.error; return; }
+    const up = j.update;
+    $('st-up').innerHTML = '<div class="big">Veil ' + esc(j.version) + '</div>' +
+      (up ? '<p style="margin:10px 0 4px"><b>Update available: ' + esc(up.title) + '</b></p>' + (up.notes ? '<p class="muted" style="white-space:pre-line;margin:0 0 12px">' + esc(up.notes.split('Install or update')[0].trim()).replace(/^## (.+)$/gm, 'Veil $1:') + '</p>' : '') +
+        (up.canInstall ? '<button class="btn primary wide" id="st-install">Install on the TV</button><p class="hint">The TV may ask you to confirm with the remote.</p>' : '<p class="hint">Update with the installer (gear button, or veil\u2019s website).</p>')
+        : '<p class="muted" style="margin:6px 0 12px">' + (j.checking ? 'Checking\u2026' : 'Up to date' + (j.lastCheck ? ' \u00b7 checked ' + new Date(j.lastCheck).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '')) + '</p>' +
+          '<button class="btn ghost wide" id="st-check">Check TV for updates</button>');
+    const days = Math.floor(j.uptimeMin / 1440), hrs = Math.floor(j.uptimeMin / 60) % 24;
+    $('st-tv').innerHTML = [['TV', j.tv + ' \u00b7 Android ' + j.android], ['On for', (days ? days + ' d ' : '') + hrs + ' h'], ['Free space', j.freeMb >= 0 ? (j.freeMb / 1000).toFixed(1) + ' GB' : '?'],
+      ['Continue Watching', j.tracker || 'Not connected'], ['Plays shows with', j.player], ['Ad blocking', j.adblock], ['Home button helper', j.homeHelper ? 'On' : 'Off: Home and typing won\u2019t work']]
+      .map(([k, v]) => '<div class="kv"><span>' + esc(k) + '</span><span>' + esc(v) + '</span></div>').join('');
+    const c = $('st-check'); if (c) c.onclick = async () => { c.disabled = true; c.textContent = 'Checking\u2026'; try { loadStatus(await api('/api/status', { do: 'check' })); } catch (_) {} };
+    const i = $('st-install'); if (i) i.onclick = async () => { try { await api('/api/status', { do: 'install' }); toast('Downloading the update on the TV\u2026'); } catch (_) {} };
+  }
+
+  // Apps on the TV (Remote tab)
+  let appsLoaded = false;
+  async function loadApps() {
+    if (appsLoaded) return;
+    try {
+      const j = await api('/api/apps');
+      if (j.error) { $('apps-note').textContent = j.error; return; }
+      appsLoaded = true;
+      const box = $('apps');
+      box.innerHTML = j.apps.map(a => '<button data-pkg="' + esc(a.pkg) + '" aria-label="' + esc(a.label) + '"><span>' + esc(a.label) + '</span></button>').join('');
+      box.querySelectorAll('button').forEach(b => {
+        b.onclick = async () => { try { const r = await api('/api/apps', { pkg: b.dataset.pkg }); toast(r.error || 'Opening ' + r.label); } catch (_) {} };
+      });
+      const todo = j.apps.map(a => a.pkg);
+      const worker = async () => {
+        while (todo.length) {
+          const pkg = todo.shift();
+          try {
+            const r = await fetch('/api/apps/icon?pkg=' + encodeURIComponent(pkg), { headers: { Authorization: 'Bearer ' + token() } });
+            if (!r.ok) continue;
+            const b = box.querySelector('button[data-pkg="' + CSS.escape(pkg) + '"]');
+            if (b) { b.style.backgroundImage = 'url(' + URL.createObjectURL(await r.blob()) + ')'; b.classList.add('img'); }
+          } catch (_) {}
+        }
+      };
+      for (let i = 0; i < 3; i++) worker();
+    } catch (e) { if (e.unpaired) lost(); }
+  }
+  $('k-amb').onclick = async () => { try { const r = await api('/api/ambient', {}); toast(r.error || 'Ambient on the TV'); } catch (_) { toast("Couldn't reach the TV"); } };
+
+  // ---- Synced lyrics (Now playing) ----
+  let lyr = null, lyrSong = null, lyrOn = (() => { try { return localStorage.getItem(KEY + '.lyrics') === '1'; } catch (_) { return false; } })(), lyrIdx = -1;
+  async function loadLyrics(song) {
+    lyrSong = song; lyr = null; lyrIdx = -1; $('lyr-in').innerHTML = ''; $('lyr').hidden = true; $('lyr-row').hidden = true;
+    try {
+      const j = await api('/api/np/lyrics');
+      if (lyrSong !== song) return;
+      if (j.kind === 'none' || j.kind === 'instrumental' || !j.lines || !j.lines.length) return;
+      lyr = j;
+      $('lyr-row').hidden = false;
+      $('lyr').classList.toggle('plain', j.kind === 'plain');
+      $('lyr-in').innerHTML = j.lines.map(l => '<p>' + esc(l.t || '\u266a') + '</p>').join('');
+      showLyrics();
+    } catch (_) {}
+  }
+  function showLyrics() {
+    $('lyr').hidden = !(lyr && lyrOn);
+    $('lyr-btn').textContent = lyrOn ? 'Hide lyrics' : 'Lyrics';
+    lyrIdx = -1; drawLyrics();
+  }
+  function drawLyrics() {
+    if (!lyr || !lyrOn || lyr.kind === 'plain') return;
+    const p = posNow();
+    let i = -1; for (let k = 0; k < lyr.lines.length; k++) { if (lyr.lines[k].s <= p) i = k; else break; }
+    if (i === lyrIdx) return;
+    lyrIdx = i;
+    const ps = $('lyr-in').children;
+    for (let k = 0; k < ps.length; k++) ps[k].classList.toggle('on', k === i);
+    const el = ps[Math.max(0, i)];
+    if (el) $('lyr-in').style.transform = 'translateY(' + (-(el.offsetTop - 100) + 0) + 'px)';
+  }
+  $('lyr-btn').onclick = () => { lyrOn = !lyrOn; try { localStorage.setItem(KEY + '.lyrics', lyrOn ? '1' : '0'); } catch (_) {} showLyrics(); };
+  setInterval(drawLyrics, 300);
+
+  // ---- Search (TMDB, through the TV) ----
+  let qT = null, qN = 0;
+  $('q').oninput = () => { clearTimeout(qT); qT = setTimeout(runSearch, 400); };
+  $('q').onkeydown = e => { if (e.key === 'Enter') { clearTimeout(qT); runSearch(); $('q').blur(); } };
+  async function runSearch() {
+    const q = $('q').value.trim(), n = ++qN;
+    if (!q) { $('hits').innerHTML = ''; $('s-note').textContent = ''; return; }
+    $('s-note').textContent = 'Searching\u2026';
+    let j; try { j = await api('/api/search', { q }); } catch (e) { if (n === qN) $('s-note').textContent = "Couldn't reach the TV."; return; }
+    if (n !== qN) return;
+    if (j.error) { $('s-note').textContent = j.error; $('hits').innerHTML = ''; return; }
+    $('s-note').textContent = j.results.length ? '' : 'Nothing found.';
+    $('hits').innerHTML = j.results.map((h, i) =>
+      '<button class="hit" data-i="' + i + '"><div class="pic" style="background-image:' + esc(cssUrl(h.poster)) + '">' + (h.poster ? '' : esc(h.title)) + '</div>' +
+      '<b>' + esc(h.title) + '</b><small>' + esc([h.movie ? 'Movie' : 'Show', h.year].filter(Boolean).join(' \u00b7 ')) + '</small></button>').join('');
+    $('hits').querySelectorAll('.hit').forEach(b => b.onclick = () => {
+      const h = j.results[+b.dataset.i];
+      const acts = [{ label: 'Show on TV', run: () => openOnTv(h, false) }];
+      if (h.movie) acts.unshift({ label: 'Play on TV', run: () => openOnTv(h, true) });
+      if (h.movie) acts[1].ghost = true;
+      sheet(h.title, [h.movie ? 'Movie' : 'Show', h.year].filter(Boolean).join(' \u00b7 '), h.overview, acts);
+    });
+  }
+  async function openOnTv(h, play) {
+    try {
+      const r = await api('/api/open', { id: h.id, movie: h.movie, title: h.title, play });
+      toast(r.error || 'Opening in ' + r.player + '\u2026');
+    } catch (_) { toast("Couldn't reach the TV"); }
+  }
+
+  // ---- Now playing: polled every 1.5 s while this page is visible; position ticks along in between ----
+  const PAUSE = '<path d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z"/>', PLAY = '<path d="M7 4l13 8-13 8z"/>';
+  let np = null, npAt = 0, artTag = null, dragging = false, timer = null, failures = 0;
+  const fmt = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0');
+    return h ? h + ':' + String(m).padStart(2, '0') + ':' + x : m + ':' + x; };
+  const posNow = () => !np ? 0 : Math.min(np.duration || Infinity, np.position + (np.playing ? Date.now() - npAt : 0));
+
+  function drawPos() {
+    if (!np || dragging) return;
+    const p = posNow(), sk = $('np-seek');
+    $('np-cur').textContent = fmt(p);
+    if (np.duration) { sk.value = Math.round(p / np.duration * 1000); sk.style.setProperty('--p', sk.value / 10 + '%'); }
+  }
+  setInterval(drawPos, 250);
+
+  async function loadArt(tag) {
+    artTag = tag;
+    const box = $('np-art'), img = $('np-img');
+    if (!tag) { box.classList.remove('has'); $('np-bg').style.backgroundImage = ''; return; }
+    try {
+      const r = await fetch('/api/np/art?v=' + tag, { headers: { Authorization: 'Bearer ' + token() }, cache: 'no-store' });
+      if (!r.ok || artTag !== tag) return;
+      const url = URL.createObjectURL(await r.blob());
+      img.onload = () => {
+        box.classList.toggle('wide', img.naturalWidth > img.naturalHeight * 1.2);
+        if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
+        img.dataset.url = url;
+      };
+      img.src = url; box.classList.add('has');
+      $('np-bg').style.backgroundImage = 'url(' + url + ')';
+    } catch (_) {}
+  }
+
+  function render(j) {
+    const t = j.track;
+    $('v-mute').classList.toggle('on', !!j.muted);
+    $('np').hidden = !t; $('np-none').hidden = !!t;
+    np = t || null; npAt = Date.now();
+    if (!t) { if (artTag) loadArt(null); if (lyrSong) { lyrSong = null; lyr = null; $('lyr').hidden = true; $('lyr-row').hidden = true; } return; }
+    $('np-app').textContent = t.app || '';
+    $('np-title').textContent = t.title;
+    $('np-artist').textContent = [t.artist, t.album].filter(Boolean).join(' \u00b7 ');
+    $('i-play').innerHTML = t.playing ? PAUSE : PLAY;
+    $('np-dur').textContent = t.duration ? fmt(t.duration) : '';
+    $('np-seek').disabled = !t.seek;
+    $('np-seek').parentElement.style.visibility = t.duration ? '' : 'hidden';
+    // Music gets previous/next; long videos get back 10 s / forward 30 s.
+    const video = t.seek && (t.duration >= 20 * 60000 || !(t.next || t.prev));
+    $('b-prev').hidden = video || !t.prev; $('b-next').hidden = video || !t.next;
+    $('b-back').hidden = !video; $('b-fwd').hidden = !video;
+    if (t.art !== artTag) loadArt(t.art);
+    const song = t.title + '|' + t.artist;
+    if (song !== lyrSong) loadLyrics(song);
+    drawPos();
+  }
+
+  async function poll() {
+    clearTimeout(timer);
+    if (document.hidden || !$('v-home').classList.contains('on') || cur !== 'np') return;
+    try { render(await api('/api/np')); failures = 0; }
+    catch (e) { if (e.unpaired) return lost('This phone isn\u2019t paired any more', 'It was forgotten on the TV. Scan the code on the TV to pair it again:'); failures++; }
+    timer = setTimeout(poll, failures ? Math.min(15000, 1500 * 2 ** failures) : 1500);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { poll(); loadCw(); typePoll(); } });
+
+  async function send(body) {
+    try { await api('/api/np', body); } catch (_) {}
+    setTimeout(poll, 250);
+  }
+  $('b-play').onclick = () => { if (np) { np.position = posNow(); npAt = Date.now(); np.playing = !np.playing; $('i-play').innerHTML = np.playing ? PAUSE : PLAY; } send({ do: 'toggle' }); };
+  $('b-next').onclick = () => send({ do: 'next' });
+  $('b-prev').onclick = () => send({ do: 'prev' });
+  $('b-back').onclick = () => send({ do: 'jump', ms: -10000 });
+  $('b-fwd').onclick = () => send({ do: 'jump', ms: 30000 });
+  $('v-up').onclick = () => send({ do: 'vol', dir: 'up' });
+  $('v-down').onclick = () => send({ do: 'vol', dir: 'down' });
+  $('v-mute').onclick = () => send({ do: 'vol', dir: 'mute' });
+  const sk = $('np-seek');
+  sk.oninput = () => { dragging = true; sk.style.setProperty('--p', sk.value / 10 + '%'); if (np && np.duration) $('np-cur').textContent = fmt(sk.value / 1000 * np.duration); };
+  sk.onchange = () => {
+    dragging = false;
+    if (!np || !np.duration) return;
+    const ms = Math.round(sk.value / 1000 * np.duration);
+    np.position = ms; npAt = Date.now();
+    send({ do: 'seek', ms });
+  };
+
+  function lost(title, text) {
+    if (!token()) app('paired', false); // forgotten or unpaired; a network hiccup keeps the app opening here
+    if (title) $('lost-title').textContent = title;
+    if (text) $('lost-text').textContent = text;
+    show('lost');
+  }
+
+  // A sensible default name; browsers on plain http can't tell the exact model.
+  function guessName() {
+    const ua = navigator.userAgent;
+    if (/iPhone/.test(ua)) return 'iPhone';
+    if (/iPad|Macintosh/.test(ua) && navigator.maxTouchPoints > 1) return 'iPad';
+    const m = ua.match(/Android[^;)]*;\s*([^;)]+?)(?:\sBuild|\))/);
+    if (m && m[1] && m[1].trim().length > 1 && !/^K$/.test(m[1].trim())) return m[1].trim().slice(0, 40);
+    if (/Android/.test(ua)) return 'Android phone';
+    return 'Phone';
+  }
+
+  async function pair(code, btn = $('pair'), err = $('pair-err')) {
+    btn.disabled = true; err.style.display = 'none';
+    try {
+      const j = await api('/api/pair', { code, name: $('name').value.trim() || guessName() });
+      if (j.token) { setToken(j.token); history.replaceState(null, '', '/'); home(j); return; }
+      err.textContent = j.error === 'expired' ? 'This invite has run out. Ask for a new one.'
+        : $('pair').textContent === 'Join' ? 'This invite was already used. Ask for a new one.'
+        : j.error === 'locked'
+        ? 'Too many wrong codes were tried, so the TV stopped pairing. Press Try again on the TV for a new code.'
+        : j.error === 'closed'
+        ? 'The pairing screen on the TV is closed. Open it (Veil menu → Phone companion) and try again.'
+        : 'That code didn\u2019t work. Check the code on the TV (it changes after each phone) and try again.';
+      err.style.display = 'block';
+    } catch (_) {
+      err.textContent = "Couldn't reach the TV. Is this phone on the same Wi-Fi as the TV?";
+      err.style.display = 'block';
+    }
+    btn.disabled = false;
+  }
+
+  // ---- The phone app's settings (only inside the app) ----
+  if (inApp) {
+    $('app-menu').hidden = false;
+    $('app-menu').onclick = () => sheet('Veil on this phone', '', '', [
+      { label: 'Install, update or remove Veil on a TV', ghost: true, run: () => app('installer') },
+    ]);
+    // The app can't scan QR codes: the 6-digit code comes first there.
+    $('lost-steps').hidden = true;
+    $('bm-hint').textContent = 'If the TV\u2019s address changes, the app finds it again by itself.';
+    $('lost-text').textContent = 'On the TV, open the Veil menu (top left of Home) and choose Phone companion. Then enter the 6-digit code it shows:';
+  }
+
+  // ---- Share to TV ----
+  let pendingShare = null;
+  async function doShare() {
+    const text = pendingShare; pendingShare = null;
+    show('share'); document.body.classList.remove('tabs');
+    $('share-title').textContent = 'Sending to your TV\u2026'; $('share-text').textContent = ''; $('share-done').hidden = true;
+    try {
+      const j = await api('/api/share', { text });
+      if (j.ok) { $('share-title').textContent = j.title; $('share-text').textContent = 'Opened on the TV in ' + j.player + '.'; if (navigator.vibrate) navigator.vibrate(20); }
+      else { $('share-title').textContent = 'Couldn\u2019t open that'; $('share-text').textContent = j.error || 'Something went wrong.'; }
+    } catch (e) {
+      if (e.unpaired) { pendingShare = text; return lost('Pair this phone first', 'Then the link opens on the TV. Scan the code on the TV, or enter its 6-digit code:'); }
+      $('share-title').textContent = 'Couldn\u2019t reach the TV'; $('share-text').textContent = 'Is this phone on the same Wi-Fi as the TV?';
+    }
+    $('share-done').hidden = false;
+  }
+  $('share-done').onclick = () => {
+    if (window.VeilApp && VeilApp.close) VeilApp.close();
+    else { show('home'); tab(cur); }
+  };
+  const pinGo = () => { const v = $('pin').value.replace(/\D/g, ''); if (v.length === 6) pair(v, $('pin-go'), $('lost-err')); else { $('lost-err').textContent = 'The code has 6 digits.'; $('lost-err').style.display = 'block'; } };
+  $('pin-go').onclick = pinGo;
+  $('pin').onkeydown = e => { if (e.key === 'Enter') pinGo(); };
+
+  async function start() {
+    const shared = (location.hash.match(/share=([^&]*)/) || [])[1];
+    if (shared) { try { pendingShare = decodeURIComponent(shared); } catch (_) { pendingShare = shared; } history.replaceState(null, '', '/'); }
+    const guestCode = (location.hash.match(/guest=([a-z0-9]+)/) || [])[1];
+    if (guestCode && !token()) {
+      $('pair-eyebrow').textContent = 'Guest access';
+      $('pair-title').textContent = 'You\u2019re invited to use this TV';
+      $('pair-lead').textContent = 'See what\u2019s playing, use the remote and search, for a while. Your name shows on the TV owner\u2019s phone.';
+      $('name').value = guessName();
+      $('pair').textContent = 'Join';
+      $('pair').onclick = () => pair(guestCode);
+      $('name').onkeydown = e => { if (e.key === 'Enter') pair(guestCode); };
+      show('pair');
+      return;
+    }
+    if (guestCode) history.replaceState(null, '', '/');
+    const code = (location.hash.match(/pair=([a-z0-9]+)/) || [])[1];
+    if (code) {
+      $('name').value = guessName();
+      $('pair').onclick = () => pair(code);
+      $('name').onkeydown = e => { if (e.key === 'Enter') pair(code); };
+      show('pair');
+      return;
+    }
+    if (!token()) return lost();
+    try { home(await api('/api/hello')); }
+    catch (e) {
+      if (e.unpaired) lost('This phone isn’t paired any more', 'It was forgotten on the TV. Scan the code on the TV to pair it again:');
+      else { lost("Can't reach the TV", 'Is this phone on the same Wi-Fi? If the TV’s address changed, scan the code on the TV again:'); }
+    }
+  }
+
+  $('unpair').onclick = async () => {
+    if (!confirm('Unpair this phone? You can pair it again by scanning the code on the TV.')) return;
+    try { await api('/api/forget', {}); } catch (_) {}
+    setToken(null);
+    lost('Unpaired', 'To pair this phone again, scan the code on the TV:');
+  };
+
+  window.addEventListener('hashchange', start);
+  start();
+})();
+</script>
+</body>
+</html>

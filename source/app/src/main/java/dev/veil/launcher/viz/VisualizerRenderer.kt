@@ -58,8 +58,11 @@ class VisualizerRenderer(
     private var hue = 0f
     private var lastSilentCheck = 0L
     private var lastBeatSeen = 0L
+    // Christmas mode layers and the tree lights' levels (one per part of the spectrum).
+    private val winter = WinterLayer()
+    private val lightLv = FloatArray(10)
     private var seenSkips = VizSettings.skipRequests
-    private var fpsFrames = 0; private var fpsStart = 0L
+    private var fpsFrames = 0; private var fpsStart = 0L; private var slowWindows = 0
 
     // Audio envelopes: quick attack, smooth release (seconds-based, frame-rate independent).
     private var bassEnv = 0f; private var midEnv = 0f; private var trebEnv = 0f
@@ -75,7 +78,8 @@ class VisualizerRenderer(
     private var impNext = 0
 
     private val keys = VizPreset.KEYS
-    private var preset = VizPresets.all.random()
+    private var christmas = VizSettings.christmasActive()
+    private var preset = (if (christmas) VizPresets.christmas else VizPresets.all).random()
     private var presetStart = 0f
     private val cur = VizPresets.vary(preset, Random).let { m -> FloatArray(keys.size) { m.getValue(keys[it]) } }
     private val target = cur.copyOf()
@@ -89,6 +93,8 @@ class VisualizerRenderer(
             fieldProg = program(VERT, FIELD_FRAG)
             feedbackProg = program(VERT, FEEDBACK_FRAG)
             displayProg = program(VERT, DISPLAY_FRAG)
+            // Christmas mode's sprites are optional: if they fail, the visualizer still runs without them.
+            runCatching { winter.init() }.onFailure { Log.e("VeilViz", "winter layer setup failed", it) }
             fieldLoc.clear(); feedbackLoc.clear(); displayLoc.clear()
             broken = false
             onPreset(preset.name)
@@ -101,7 +107,7 @@ class VisualizerRenderer(
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         sw = width; sh = height
         // Lite mode (slow TVs): a smaller feedback buffer, about half the pixels to process each frame.
-        val maxW = if (dev.veil.launcher.BuildConfig.LITE_MODE) 448 else 640
+        val maxW = if (dev.veil.launcher.data.Config.lite) 448 else 640
         fw = (width * 2 / 3).coerceIn(320, maxW); fh = (fw * height / width).coerceAtLeast(120)
         gw = fw / 3; gh = fh / 3
         levels = 1 + (31 - Integer.numberOfLeadingZeros(maxOf(fw, fh)))
@@ -167,7 +173,18 @@ class VisualizerRenderer(
         if (nowMs - lastSilentCheck > 3_000) { lastSilentCheck = nowMs; audio.restartIfSilent() }
         fpsFrames++
         if (nowMs - fpsStart > 10_000) {
-            if (fpsStart != 0L) Log.d("VeilViz", "${preset.name}: ${fpsFrames * 1000 / (nowMs - fpsStart)} fps")
+            if (fpsStart != 0L) {
+                val fps = fpsFrames * 1000 / (nowMs - fpsStart)
+                Log.d("VeilViz", "${preset.name}: $fps fps")
+                // Graphics "automatic": a TV that can't hold ~22 fps for half a minute gets lite graphics
+                // (takes effect the next time the visualizer opens).
+                slowWindows = if (fps < 22) slowWindows + 1 else 0
+                val cfg = dev.veil.launcher.data.Config
+                if (slowWindows >= 3 && cfg.graphics == "auto" && !cfg.lite) {
+                    Log.i("VeilPerf", "visualizer below 22 fps for 30 s -> lite graphics")
+                    cfg.saveAutoLite(true)
+                }
+            }
             fpsStart = nowMs; fpsFrames = 0
         }
 
@@ -207,12 +224,18 @@ class VisualizerRenderer(
         }
         for (i in 0 until 4) imp[i * 4 + 2] += dt
         ft += dt * motion * (0.35f + 0.45f * loud + 0.9f * bassEnv + 0.5f * swell)
+        val spec = audio.spectrum
+        for (i in 0 until 10) {
+            val s = (spec[i * 3] + spec[i * 3 + 1] + spec[i * 3 + 2]) / 3f
+            lightLv[i] = env(lightLv[i], (s * s * 1.8f * sens).coerceIn(0f, 1.3f), 0.05f, 0.5f)
+        }
         hue += dt * (0.003f + 0.012f * midEnv) * motion
 
         // ---- Presets ----
         val skips = VizSettings.skipRequests
         val age = t - presetStart
-        if (skips != seenSkips || age > VizSettings.presetSeconds ||
+        val xmas = VizSettings.christmasActive()
+        if (xmas != christmas || skips != seenSkips || age > VizSettings.presetSeconds ||
             (age > VizSettings.presetSeconds * 0.7f && swell > 0.9f && Random.nextFloat() < 0.05f)
         ) { seenSkips = skips; nextPreset(t) }
         val k = min(1f, dt * 0.8f)
@@ -285,6 +308,10 @@ class VisualizerRenderer(
         u1i(d, "echoOrient", preset.echoOrient)
         for (key in DISPLAY_KEYS) u1f(d, key, v(key))
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+        // Christmas mode: snow, stars and tree lights as sprites on top (cheap: only their own pixels).
+        val snow = v("snow"); val stars = v("stars"); val lights = v("lights")
+        if (snow > 0.01f || stars > 0.01f || lights > 0.01f || christmas)
+            winter.draw(dt, t, sw, sh, motion, snow, stars, lights, beat, loud, 0.5f * trebEnv + hatEnv, lightLv)
         src = dst
     }
 
@@ -293,10 +320,11 @@ class VisualizerRenderer(
      * been shown recently. Either way its details are re-rolled, so it never looks exactly the same twice.
      */
     private fun nextPreset(t: Float) {
-        val n = if (Random.nextFloat() < 0.35f) {
-            VizPresets.generate(Random)
+        christmas = VizSettings.christmasActive()
+        val n = if (Random.nextFloat() < (if (christmas) 0.25f else 0.35f)) {
+            VizPresets.generate(Random, christmas)
         } else {
-            val pool = VizPresets.all.filter { it.name != preset.name }
+            val pool = (if (christmas) VizPresets.christmas else VizPresets.all).filter { it.name != preset.name }
             pool.filter { it.name !in recent }.ifEmpty { pool }.random()
         }
         recent.addLast(n.name)
@@ -546,6 +574,7 @@ uniform float glow, beat, time, exposure, shimmer, snare, echoAlpha, echoZoom, s
 uniform int echoOrient;
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+
 void main() {
     vec3 c = textureLod(fb, uv, 0.0).rgb;
     if (echoAlpha > 0.001) {

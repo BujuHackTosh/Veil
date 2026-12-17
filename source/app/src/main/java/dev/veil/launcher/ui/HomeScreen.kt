@@ -125,7 +125,7 @@ fun HomeScreen(state: LauncherState) {
     Box(Modifier.fillMaxSize().background(Veil.Bg)) {
         // The drift also holds still while Veil Ambient covers Home (nobody can see it, and it cost frames).
         // (Lite mode: no drift at all; on slow TVs redrawing the full-screen artwork costs frames.)
-        Backdrop(hero?.backdrop, paused = frosted || state.ambient || dev.veil.launcher.BuildConfig.LITE_MODE)
+        Backdrop(hero?.backdrop, paused = frosted || state.ambient || dev.veil.launcher.data.Config.lite)
         // Frost: the pre-blurred artwork fades in over the real one (cheap; a live blur is too slow here).
         val fi = frostImg
         if (fi != null) {

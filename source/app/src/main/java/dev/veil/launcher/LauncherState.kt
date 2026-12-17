@@ -8,6 +8,7 @@ import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import dev.veil.launcher.data.AppEntry
 import dev.veil.launcher.data.Apps
 import dev.veil.launcher.data.BadClientId
@@ -36,7 +37,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Screen { HOME, DRAWER, CONNECT }
+enum class Screen { HOME, DRAWER, CONNECT, SETUP, COMPANION, STORE }
 
 /** The hold-OK menu: which app it is for, and whether it was opened from the Home row. */
 data class AppSheet(val app: AppEntry, val fromHome: Boolean)
@@ -51,7 +52,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
     private val simkl = Simkl(context)
     private val mdblist = MdbList(context)
     private val wetrakr = WeTrakr(context)
-    private val tmdb = Tmdb(BuildConfig.TMDB_KEY)
+    private val tmdb get() = Tmdb.shared
     private val prefs = context.getSharedPreferences("veil", Context.MODE_PRIVATE)
 
     /** The one tracker Continue Watching comes from (Trakt unless you picked another). */
@@ -67,7 +68,8 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
     /** Whether a service has a client ID in this build (otherwise it's shown as not available). */
     fun available(s: Service) = trackerFor(s).hasKeys || s == Service.TRAKT
 
-    var screen by mutableStateOf(Screen.HOME)
+    /** A fresh install opens on the phone setup screen. */
+    var screen by mutableStateOf(if (dev.veil.launcher.data.Config.setupDone) Screen.HOME else Screen.SETUP)
     var apps by mutableStateOf<List<AppEntry>>(emptyList())
         private set
     var items by mutableStateOf<List<WatchItem>>(emptyList())
@@ -206,6 +208,9 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
 
     fun onHomePressed() {
         if (screen == Screen.CONNECT) cancelConnect()
+        // The setup screen stays until "Skip for now" or the phone's Finish: Home intents also arrive on their
+        // own (the Home-button helper bringing Veil back after the TV's launcher), and must not close it.
+        if (screen == Screen.SETUP) { resetIdle(); return }
         sheet = null
         privacySheet = false
         musicSheet = false
@@ -257,7 +262,8 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
     fun turnDnsOn() = changeDns(DnsAction.ON)
     fun turnDnsOff() = changeDns(DnsAction.OFF)
 
-    private enum class DnsAction { ON, OFF, PAUSE }
+    /** RESUME: a pause ran out. Unlike ON, a failure keeps the pause, so it's tried again a minute later. */
+    private enum class DnsAction { ON, OFF, PAUSE, RESUME }
 
     private fun changeDns(action: DnsAction, minutes: Int = 0) {
         if (dnsBusy || !dns.canControl) return
@@ -273,6 +279,12 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
                         val ok = withContext(Dispatchers.IO) { dns.turnOnSafely() }
                         if (!ok) { dev.veil.launcher.ui.Sfx.error(); flash("Ad blocking failed, turned off") }
                         else { dev.veil.launcher.ui.Sfx.on(); lastStats = 0; refreshExtras() }
+                    }
+                    DnsAction.RESUME -> {
+                        if (withContext(Dispatchers.IO) { dns.turnOnSafely() }) {
+                            withContext(Dispatchers.IO) { dns.clearPause() }
+                            lastStats = 0; refreshExtras()
+                        }
                     }
                 }
             } catch (e: Exception) {
@@ -300,7 +312,11 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         private set
     private var latestUpdate by mutableStateOf(
         prefs.getString("update_sha", null)?.let {
-            dev.veil.launcher.data.UpdateCheck.Update(it, prefs.getLong("update_time", 0), prefs.getString("update_title", "").orEmpty())
+            dev.veil.launcher.data.UpdateCheck.Update(
+                it, prefs.getLong("update_time", 0), prefs.getString("update_title", "").orEmpty(),
+                prefs.getInt("update_code", 0), prefs.getString("update_apk", null), prefs.getString("update_sha256", null),
+                prefs.getString("update_notes", "").orEmpty(),
+            )
         },
     )
     /** "Hide until the next update" belongs to the build it was chosen on; a reinstall shows it again. */
@@ -311,13 +327,29 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
     var updateDialog by mutableStateOf(false)
 
     /**
-     * The newer version to mention, if any. "Newer" means changed on GitHub well after this build's own
-     * source (2 h of slack: the public commit is made a little after the code it publishes).
+     * The newer version to mention, if any. Official releases: a release with a higher version. Builds from
+     * source: a source change on GitHub well after this build's own (2 h of slack: the public commit is
+     * made a little after the code it publishes).
      */
     val availableUpdate: dev.veil.launcher.data.UpdateCheck.Update?
         get() = latestUpdate?.takeIf {
-            updateCheck && it.sha != hiddenUpdate && it.time > BuildConfig.SOURCE_TIME * 1000 + 2 * 3600_000L
+            updateCheck && it.id != hiddenUpdate && (
+                if (BuildConfig.OFFICIAL) it.code > BuildConfig.VERSION_CODE
+                else it.code == 0 && it.time > BuildConfig.SOURCE_TIME * 1000 + 2 * 3600_000L
+            )
         }
+
+    /** Official releases: download and install the update (Android may ask to confirm). */
+    fun installUpdate() {
+        val u = availableUpdate ?: return
+        val apk = u.apk ?: return
+        if (!dev.veil.launcher.data.SelfUpdate.allowed(context)) {
+            if (!dev.veil.launcher.data.SelfUpdate.openPermission(context))
+                showToast("Allow Veil to install apps in the TV's settings (Security, Unknown sources)")
+            return
+        }
+        scope.launch(Dispatchers.IO) { dev.veil.launcher.data.SelfUpdate.run(context, apk, u.sha256) }
+    }
 
     fun toggleUpdateCheck() {
         updateCheck = !updateCheck
@@ -327,8 +359,31 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
 
     /** "Hide until the next update": forgets this one; a newer commit shows again. */
     fun hideUpdate() {
-        hiddenUpdate = latestUpdate?.sha
+        hiddenUpdate = latestUpdate?.id
         prefs.edit().putString("update_hidden", hiddenUpdate).putLong("update_hidden_src", BuildConfig.SOURCE_TIME).apply()
+    }
+
+    /** True while "Check for updates now" is asking GitHub. */
+    var updateChecking by mutableStateOf(false)
+        private set
+    /** When GitHub was last asked (either way), for the menu. */
+    val lastUpdateCheck: Long get() = prefs.getLong("update_checked", 0)
+
+    /** "Check for updates now" in the Veil menu: asks GitHub right away and says what it found. */
+    fun checkForUpdateNow() {
+        if (updateChecking) return
+        updateChecking = true
+        scope.launch {
+            val u = withContext(Dispatchers.IO) { dev.veil.launcher.data.UpdateCheck.latest() }
+            updateChecking = false
+            if (u == null) { showToast("Couldn't reach GitHub. Try again in a moment"); return@launch }
+            prefs.edit().putLong("update_checked", System.currentTimeMillis()).apply()
+            saveUpdate(u)
+            // Asked on purpose: show it even if it was hidden before.
+            if (hiddenUpdate == u.id) { hiddenUpdate = null; prefs.edit().remove("update_hidden").apply() }
+            if (availableUpdate != null) updateDialog = true
+            else showToast("Veil ${BuildConfig.VERSION_NAME} is the newest version")
+        }
     }
 
     /** At most once a day, never in the first minutes after boot, silent on any failure. */
@@ -340,23 +395,53 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         prefs.edit().putLong("update_checked", now).apply()
         scope.launch {
             val u = withContext(Dispatchers.IO) { dev.veil.launcher.data.UpdateCheck.latest() } ?: return@launch
-            latestUpdate = u
-            prefs.edit().putString("update_sha", u.sha).putLong("update_time", u.time).putString("update_title", u.title).apply()
+            saveUpdate(u)
+        }
+    }
+
+    private fun saveUpdate(u: dev.veil.launcher.data.UpdateCheck.Update) {
+        latestUpdate = u
+        prefs.edit().putString("update_sha", u.id).putLong("update_time", u.time).putString("update_title", u.title)
+            .putInt("update_code", u.code).putString("update_apk", u.apk).putString("update_sha256", u.sha256)
+            .putString("update_notes", u.notes).apply()
+    }
+
+    /** Ambient's slideshow: striking photos from Wallhaven (on), or the Continue Watching artwork (off). */
+    var ambientPhotos by mutableStateOf(prefs.getBoolean("ambient_photos", true))
+        private set
+    private val wallhaven = dev.veil.launcher.data.Wallhaven(context)
+    var photos by mutableStateOf(wallhaven.photos())
+        private set
+    private var photoJob: Job? = null
+    fun toggleAmbientPhotos() {
+        ambientPhotos = !ambientPhotos
+        prefs.edit().putBoolean("ambient_photos", ambientPhotos).apply()
+        refreshPhotos()
+    }
+    /** Runs at most once a day inside [Wallhaven.refresh]; this just makes sure one pass runs at a time. */
+    private fun refreshPhotos() {
+        if (!ambientPhotos || photoJob?.isActive == true) return
+        photoJob = scope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching { wallhaven.refresh { p -> scope.launch { photos = p } } }
+            }
         }
     }
 
     /** Weather every 30 min, blocked counter every 5 min. Cheap to call often. */
     fun refreshExtras() {
         checkForUpdate()
+        refreshPhotos()
         dnsOn = dns.isOn
         dnsResumeAt = dns.resumeAt
         val now = System.currentTimeMillis()
         minuteTick = now
-        // A pause that ended while the alarm was delayed: resume now.
-        if (dnsResumeAt in 1..now && !dnsOn && !dnsBusy) turnDnsOn()
+        // A pause that ran out but couldn't resume yet (alarm delayed, or the TV was offline): try now, once
+        // the network is up. Waking from standby, Wi-Fi often needs a few seconds; until then, wait.
+        if (dnsResumeAt in 1..now && !dnsOn && !dnsBusy && dns.networkReady) changeDns(DnsAction.RESUME)
         if (weatherSource.enabled && now - lastWeather > 30 * 60_000) {
             lastWeather = now
-            scope.launch { withContext(Dispatchers.IO) { weatherSource.current() }?.let { weather = it; VeilCache.weather = it } }
+            scope.launch { withContext(Dispatchers.IO) { weatherSource.current() }?.let { weather = it; fahrenheit = it.fahrenheit; VeilCache.weather = it } }
         }
         if (NextDnsStats.enabled && now - lastWeekly > 30 * 60_000) {
             lastWeekly = now
@@ -465,8 +550,19 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         afterWeatherChange()
     }
 
+    var fahrenheit by mutableStateOf(weatherSource.fahrenheit)
+        private set
+
+    fun chooseFahrenheit(on: Boolean) {
+        weatherSource.fahrenheit = on
+        fahrenheit = on
+        weather = weather?.copy(fahrenheit = on)
+        VeilCache.weather = weather
+    }
+
     private fun afterWeatherChange() {
         weatherPlace = weatherSource.placeName
+        fahrenheit = weatherSource.fahrenheit
         weather = null
         VeilCache.weather = null
         lastWeather = 0
@@ -501,6 +597,14 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
     private var swallowKey: Int? = null
 
     fun startAmbient() { ambient = true }
+
+    /**
+     * False while Veil's window is hidden (the screensaver or another app on top). Ambient is then removed
+     * outright: Android freezes animations in a hidden window, so its slideshow kept loading a photo every
+     * 30 s into a crossfade that never finished. Under the screensaver they piled up, all still drawn,
+     * until the TV ran out of memory and froze.
+     */
+    var visible by mutableStateOf(true)
 
     // ---- Wake-up intro -----------------------------------------------------------------------------
 
@@ -612,12 +716,16 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         beginSignIn()
     }
 
-    private fun beginSignIn() {
+    /**
+     * Starts the sign-in. [onTv]: the Connect screen shows the code (and goes Home when done); otherwise
+     * the phone setup page shows it and the TV stays where it is.
+     */
+    private fun beginSignIn(onTv: Boolean = true) {
         val t = tracker
         val name = t.service.title
         editingClientId = false
         deviceCode = null
-        screen = Screen.CONNECT
+        if (onTv) screen = Screen.CONNECT
         if (!t.hasKeys) {
             connectStatus = ""
             if (t.service == Service.TRAKT) editClientId()
@@ -639,7 +747,8 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
                         Poll.AUTHORIZED -> {
                             connected = true
                             deviceCode = null
-                            screen = Screen.HOME
+                            connectStatus = ""
+                            if (onTv) screen = Screen.HOME
                             refreshWatching(force = true)
                             return@launch
                         }
@@ -701,6 +810,151 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         focusedIndex = 0
     }
 
+    // ---- Phone setup page (see setup/SetupServer.kt) -----------------------------------------------
+
+    /** Picks a tracker from the phone and starts its sign-in there (the code is shown on the phone). */
+    private fun phoneSignIn(s: Service) {
+        if (!available(s)) return
+        if (s != service) {
+            tracker.disconnect()
+            service = s
+            prefs.edit().putString("tracker", s.id).apply()
+            connected = false
+            items = emptyList(); VeilCache.items = emptyList()
+            focused = null; focusedIndex = 0; lastLoad = 0
+        } else if (connected) return
+        beginSignIn(onTv = false)
+    }
+
+    /** NextDNS for ad blocking (checked on the phone first). If ad blocking is on, it switches over now. */
+    fun useNextDns(profile: String, apiKey: String) {
+        dev.veil.launcher.data.Config.setNextDns(profile, apiKey)
+        afterDnsProviderChange()
+    }
+
+    private fun useAdGuard() {
+        dev.veil.launcher.data.Config.clearNextDns()
+        afterDnsProviderChange()
+    }
+
+    private fun afterDnsProviderChange() {
+        val wasOn = Settings.Global.getString(context.contentResolver, "private_dns_mode") == "hostname"
+        blockedToday = null; dnsDetails = null; dnsWeekly = null
+        lastStats = 0; lastWeekly = 0; lastDetails = 0
+        if (wasOn) turnDnsOn() else dnsOn = dns.isOn
+    }
+
+    /** Everything the phone setup page shows, as JSON. */
+    fun setupState(): org.json.JSONObject {
+        val j = org.json.JSONObject()
+        val theme = dev.veil.launcher.ui.ThemeState.current
+        fun hex(c: androidx.compose.ui.graphics.Color) = "#%06X".format(c.toArgb() and 0xFFFFFF)
+        j.put("device", android.os.Build.MODEL).put("version", BuildConfig.VERSION_NAME)
+        j.put("look", org.json.JSONObject().put("bg", hex(theme.bg)).put("accent", hex(theme.accent)))
+        val dc = deviceCode
+        j.put("tracker", org.json.JSONObject()
+            .put("service", service.id).put("connected", connected).put("status", connectStatus)
+            .put("services", org.json.JSONArray().apply {
+                Service.entries.filter { available(it) }.forEach { put(org.json.JSONObject().put("id", it.id).put("title", it.title).put("blurb", it.blurb)) }
+            })
+            .put("code", dc?.let { org.json.JSONObject().put("user", it.userCode).put("url", it.url).put("link", it.qrUrl) }))
+        j.put("tmdb", org.json.JSONObject()
+            .put("connected", dev.veil.launcher.data.TmdbAccount.isConnected)
+            .put("user", dev.veil.launcher.data.TmdbAccount.username ?: "")
+            .put("ownKey", dev.veil.launcher.data.Config.usingOwnTmdbKey))
+        j.put("player", org.json.JSONObject().put("id", player.id).put("players", org.json.JSONArray().apply {
+            Player.entries.forEach { put(org.json.JSONObject().put("id", it.id).put("title", playerTitle(it)).put("installed", isInstalled(it))) }
+        }))
+        j.put("dns", org.json.JSONObject()
+            .put("canControl", dns.canControl).put("on", dns.isOn)
+            .put("provider", if (NextDnsStats.enabled) "nextdns" else "adguard")
+            .put("profile", dev.veil.launcher.data.Config.nextDnsProfile))
+        j.put("themes", org.json.JSONArray().apply {
+            dev.veil.launcher.ui.Themes.all.forEach { put(org.json.JSONObject().put("id", it.id).put("name", it.name).put("bg", hex(it.bg)).put("accent", hex(it.accent))) }
+        }).put("theme", theme.id)
+        j.put("ambientPhotos", ambientPhotos)
+        j.put("music", org.json.JSONObject().put("style", musicStyle).put("visualizer", visualizerSupported))
+        j.put("weather", weatherPlace ?: "").put("fahrenheit", fahrenheit)
+        j.put("sounds", sounds).put("seasonal", seasonal).put("updates", updateCheck)
+        j.put("christmas", org.json.JSONObject()
+            .put("season", dev.veil.launcher.viz.VizSettings.christmasSeason()).put("on", dev.veil.launcher.viz.VizSettings.christmas))
+        j.put("graphics", org.json.JSONObject()
+            .put("mode", dev.veil.launcher.data.Config.graphics).put("autoLite", dev.veil.launcher.data.Config.autoLite)
+            .put("measured", dev.veil.launcher.data.Config.measured))
+        return j
+    }
+
+    /** A change from the phone setup page (network checks were already done by the server). */
+    fun setupAction(b: org.json.JSONObject): org.json.JSONObject {
+        val ok = org.json.JSONObject().put("ok", true)
+        val on = b.optBoolean("on")
+        when (b.optString("do")) {
+            "tracker.start" -> phoneSignIn(Service.of(b.optString("id")))
+            "tracker.cancel" -> { connectJob?.cancel(); deviceCode = null; connectStatus = "" }
+            "tracker.disconnect" -> disconnect()
+            "player" -> Player.entries.firstOrNull { it.id == b.optString("id") }?.let { choosePlayer(it) }
+            "dns.adguard" -> useAdGuard()
+            "dns.on" -> if (on) turnDnsOn() else turnDnsOff()
+            "theme" -> dev.veil.launcher.ui.Themes.all.firstOrNull { it.id == b.optString("id") }?.let { setTheme(it) }
+            "ambient" -> if (ambientPhotos != on) toggleAmbientPhotos()
+            "music" -> b.optString("style").takeIf { it == "veil" || it == "viz" }?.let { chooseMusicStyle(it) }
+            "weather.set" -> setWeatherPlace(Weather.Place(b.optString("name"), b.optString("region"), b.optDouble("lat"), b.optDouble("lon"), b.optString("country")))
+            "weather.clear" -> resetWeatherPlace()
+            "weather.unit" -> chooseFahrenheit(on)
+            "sounds" -> if (sounds != on) toggleSounds()
+            "seasonal" -> if (seasonal != on) toggleSeasonal()
+            "updates" -> if (updateCheck != on) toggleUpdateCheck()
+            "christmas" -> { dev.veil.launcher.viz.VizSettings.christmas = on; dev.veil.launcher.viz.VizSettings.save(context) }
+            "graphics" -> b.optString("mode").takeIf { it in listOf("auto", "full", "lite") }?.let { dev.veil.launcher.data.Config.chooseGraphics(it) }
+            "done" -> finishSetup()
+            else -> return org.json.JSONObject().put("error", "unknown action")
+        }
+        return ok
+    }
+
+    /** Leaves the setup screen for Home; setup counts as done (it can be opened again from the Veil menu). */
+    fun finishSetup() {
+        dev.veil.launcher.data.Config.setSetupDone()
+        if (screen == Screen.SETUP) { screen = Screen.HOME; homeTick++ }
+    }
+
+    fun openSetup() {
+        sheet = null; veilMenuOpen = false
+        screen = Screen.SETUP
+    }
+
+    /** The Store button next to the Veil menu. */
+    fun openStore() {
+        sheet = null; veilMenuOpen = false
+        screen = Screen.STORE
+        refreshStore(maxAge = 30 * 60_000L)
+    }
+
+    /** True while Veil's window is in front (between onResume and onPause). */
+    @Volatile var inFront = false
+    private var storeJob: Job? = null
+
+    /**
+     * Store list at most every 6 h; then automatic updates of the apps the Store installed, but only once Veil
+     * has stayed in front for 2 minutes (so an app about to be opened is never replaced under the person).
+     */
+    fun refreshStore(force: Boolean = false, maxAge: Long = 6 * 3600_000L) {
+        storeJob?.cancel()
+        storeJob = scope.launch {
+            withContext(Dispatchers.IO) { dev.veil.launcher.data.Store.refresh(force, maxAge) }
+            delay(2 * 60_000L)
+            if (!inFront) return@launch
+            val playing = nowPlaying.track?.pkg
+            withContext(Dispatchers.IO) { dev.veil.launcher.data.Store.autoUpdate(playing) }
+        }
+    }
+
+    /** Veil menu → Phone companion: the pairing QR and the list of paired phones. */
+    fun openCompanion() {
+        sheet = null; veilMenuOpen = false
+        screen = Screen.COMPANION
+    }
+
     // ---- Launching ----------------------------------------------------------------------------
 
     fun launch(app: AppEntry) = start(Intent(app.launch).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -724,12 +978,54 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
         private set
 
     fun isInstalled(p: Player): Boolean =
-        runCatching { context.packageManager.getPackageInfo(p.pkg, 0); true }.getOrDefault(false)
+        if (p == Player.NUVIO) nuvioApps().isNotEmpty()
+        else runCatching { context.packageManager.getPackageInfo(p.pkg, 0); true }.getOrDefault(false)
 
     fun choosePlayer(p: Player) {
         if (!isInstalled(p)) { dev.veil.launcher.ui.Sfx.error(); showToast("${p.title} isn't installed on this TV"); return }
+        // Nuvio picked again with several Nuvio builds installed: switch to the next one.
+        if (p == Player.NUVIO && player == p) {
+            val apps = nuvioApps()
+            if (apps.size > 1) {
+                val next = apps[(apps.indexOfFirst { it.pkg == nuvioApp()?.pkg } + 1) % apps.size]
+                nuvioPkg = next.pkg
+                prefs.edit().putString("nuvio_pkg", next.pkg).apply()
+                showToast("Shows open in ${next.label}")
+            }
+        }
         player = p
         prefs.edit().putString("player", p.id).apply()
+    }
+
+    // ---- Nuvio and its forks ----
+    // Forks usually only rename the package (applicationId) and keep the code, so they take the same extras.
+
+    data class NuvioApp(val pkg: String, val activity: String, val label: String)
+
+    /** The Nuvio build chosen by pressing the Nuvio chip again (only matters when several are installed). */
+    var nuvioPkg by mutableStateOf(prefs.getString("nuvio_pkg", null))
+        private set
+
+    /** Installed Nuvio builds, the official one first: anything launchable named "nuvio" or built from Nuvio's code. */
+    fun nuvioApps(): List<NuvioApp> {
+        val pm = context.packageManager
+        return listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)
+            .flatMap { pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(it), 0) }
+            .mapNotNull { it.activityInfo }
+            .filter { it.packageName.contains("nuvio", ignoreCase = true) || it.name.startsWith("$NUVIO.") }
+            .distinctBy { it.packageName }
+            .map { NuvioApp(it.packageName, it.name, it.loadLabel(pm).toString()) }
+            .sortedBy { if (it.pkg == NUVIO) 0 else 1 }
+    }
+
+    /** The chosen Nuvio build, or the first one installed. */
+    fun nuvioApp(): NuvioApp? = nuvioApps().let { apps -> apps.firstOrNull { it.pkg == nuvioPkg } ?: apps.firstOrNull() }
+
+    /** Chip label: just "Nuvio", unless several builds are installed. */
+    fun playerTitle(p: Player): String {
+        if (p != Player.NUVIO) return p.title
+        val apps = nuvioApps()
+        return if (apps.size > 1) nuvioApp()?.let { "Nuvio · ${it.label}" } ?: p.title else p.title
     }
 
     /** The chosen player, or another supported one if it was uninstalled. */
@@ -739,6 +1035,27 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
     /** Opens the item in the chosen player, straight to its streams. */
     fun open(item: WatchItem) {
         if (effectivePlayer() == Player.STREMIO) openInStremio(item) else openInNuvio(item)
+    }
+
+    /** A movie's or show's own page in the chosen player (phone companion search). */
+    fun openDetails(isMovie: Boolean, imdb: String, title: String) {
+        if (effectivePlayer() == Player.STREMIO) {
+            val i = Intent(Intent.ACTION_VIEW, Uri.parse("stremio:///detail/${if (isMovie) "movie" else "series"}/$imdb"))
+                .setPackage(STREMIO_PKG).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (!start(i)) context.packageManager.getLeanbackLaunchIntentForPackage(STREMIO_PKG)?.let { start(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            return
+        }
+        // Nuvio's own deep link (nuvio://movie/tt… or nuvio://series/tt…) opens the details page, also when Nuvio is
+        // already running: its launch extras without launchMode=stream only work on a fresh start.
+        val app = nuvioApp()
+        val pkg = app?.pkg ?: NUVIO
+        val uri = Uri.parse("nuvio://${if (isMovie) "movie" else "series"}/$imdb")
+        fun details(activity: String?) = start(
+            Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .apply { if (activity != null) setClassName(pkg, activity) else setPackage(pkg) },
+        )
+        if (!details("$NUVIO.MainActivity") && (app == null || !details(app.activity)) && !details(null))
+            context.packageManager.getLeanbackLaunchIntentForPackage(pkg)?.let { start(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     /** stremio:///detail/{type}/{imdb}/{videoId}: the episode's (or movie's) stream list. */
@@ -759,8 +1076,19 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
 
     /** Opens the item straight into Nuvio's stream picker, the same way Nuvio's own Watch Next cards do. */
     private fun openInNuvio(item: WatchItem) {
+        val app = nuvioApp()
+        val pkg = app?.pkg ?: NUVIO
+        // Nuvio's MainActivity takes the extras; a fork keeps its class name under its new package.
+        if (!startNuvio(item, pkg, "$NUVIO.MainActivity") && (app == null || !startNuvio(item, pkg, app.activity))) {
+            context.packageManager.getLeanbackLaunchIntentForPackage(pkg)?.let {
+                start(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+    }
+
+    private fun startNuvio(item: WatchItem, pkg: String, activity: String): Boolean {
         val i = Intent(Intent.ACTION_MAIN)
-            .setClassName(NUVIO, "$NUVIO.MainActivity")
+            .setClassName(pkg, activity)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val imdb = item.imdb
         if (imdb != null) {
@@ -778,11 +1106,7 @@ class LauncherState(private val context: Context, private val scope: CoroutineSc
             item.thumb?.let { i.putExtra("backdrop", it) }
             item.logo?.let { i.putExtra("logo", it) }
         }
-        if (!start(i)) {
-            context.packageManager.getLeanbackLaunchIntentForPackage(NUVIO)?.let {
-                start(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
-        }
+        return start(i)
     }
 
     private fun start(intent: Intent): Boolean = try {

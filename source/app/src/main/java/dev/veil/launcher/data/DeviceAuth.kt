@@ -80,20 +80,35 @@ internal class DeviceAuth(
             .apply()
     }
 
-    /** Refreshes the access token if it's about to expire. Signs out if the refresh token was revoked. */
-    @Synchronized
-    fun refreshIfNeeded(force: Boolean = false): Boolean {
-        if (!force && System.currentTimeMillis() < prefs.getLong("expires", 0) - 5 * 60_000) return true
-        val refresh = prefs.getString("refresh", null) ?: return !force
+    /**
+     * Refreshes the access token if it's about to expire, or (with [stale], the token the service just refused)
+     * after a refusal. Signs out if the refresh token was revoked. Refreshes take turns app-wide per service
+     * (Home and the screensaver each have their own tracker object, and a refresh token may work only once);
+     * one that another call already did is used instead of refreshing again.
+     */
+    fun refreshIfNeeded(stale: String? = null): Boolean = synchronized(LOCKS.getOrPut(name) { Any() }) {
+        val access = prefs.getString("access", null)
+        if (stale == null && System.currentTimeMillis() < prefs.getLong("expires", 0) - 5 * 60_000) return true
+        if (stale != null && access != stale) return access != null // refreshed in the meantime
+        val refresh = prefs.getString("refresh", null) ?: return stale == null
         val (code, text) = runCatching {
             post(tokenUrl, form("grant_type" to "refresh_token", "refresh_token" to refresh, "client_id" to clientId))
         }.getOrNull() ?: return false
         if (code == 200) { saveTokens(JSONObject(text)); return true }
-        if (code == 400 || code == 401) disconnect()
+        if ((code == 400 || code == 401) && prefs.getString("refresh", null) == refresh) disconnect()
         return false
+    }
+
+    /** One call with a current token, refreshed first if needed; on 401, refreshed and tried once more. */
+    fun call(make: (token: String) -> Pair<Int, String>): Pair<Int, String> {
+        refreshIfNeeded()
+        val used = accessToken
+        val r = make(used)
+        return if (r.first == 401 && refreshIfNeeded(stale = used)) make(accessToken) else r
     }
 
     companion object {
         fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
+        private val LOCKS = java.util.concurrent.ConcurrentHashMap<String, Any>()
     }
 }

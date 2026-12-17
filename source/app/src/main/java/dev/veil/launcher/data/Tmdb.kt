@@ -74,5 +74,57 @@ class Tmdb(private val key: String) {
         return id
     }
 
-    companion object { private const val IMG = "https://image.tmdb.org/t/p" }
+    /** A search hit for the phone companion. */
+    data class Hit(val id: Int, val isMovie: Boolean, val title: String, val year: String?, val poster: String?, val overview: String)
+
+    private fun get(path: String, query: String = ""): JSONObject? {
+        if (!enabled) return null
+        val v4 = key.startsWith("eyJ")
+        val url = "https://api.themoviedb.org/3/$path?" + query + (if (v4) "" else "&api_key=$key")
+        val headers = if (v4) mapOf("Authorization" to "Bearer $key") else emptyMap()
+        val (code, text) = runCatching { Http.call("GET", url, headers) }.getOrNull() ?: return null
+        return if (code == 200) runCatching { JSONObject(text) }.getOrNull() else null
+    }
+
+    /** Movies and shows matching [q], most popular first as TMDB ranks them. Null when TMDB can't be reached. */
+    fun search(q: String): List<Hit>? {
+        val j = get("search/multi", "include_adult=false&query=" + java.net.URLEncoder.encode(q.trim(), "UTF-8")) ?: return null
+        val arr = j.optJSONArray("results") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.getJSONObject(i)
+            val movie = when (o.str("media_type")) { "movie" -> true; "tv" -> false; else -> return@mapNotNull null }
+            Hit(
+                id = o.int("id") ?: return@mapNotNull null,
+                isMovie = movie,
+                title = (if (movie) o.str("title") else o.str("name")) ?: return@mapNotNull null,
+                year = (if (movie) o.str("release_date") else o.str("first_air_date"))?.take(4)?.takeIf { it.length == 4 },
+                poster = o.str("poster_path")?.let { "$IMG/w342$it" },
+                overview = o.str("overview").orEmpty(),
+            )
+        }.take(30)
+    }
+
+    /** A movie's or show's title (for "Opened … on the TV"). */
+    fun title(isMovie: Boolean, id: Int): String? =
+        get((if (isMovie) "movie" else "tv") + "/$id")?.let { if (isMovie) it.str("title") else it.str("name") }
+
+    private val imdbIds = ConcurrentHashMap<String, String>()
+
+    /** The IMDb id players need (Nuvio, Stremio), for a TMDB movie or show. Cached. */
+    fun imdbId(isMovie: Boolean, id: Int): String? {
+        val k = "$isMovie:$id"
+        imdbIds[k]?.let { return it }
+        val j = get((if (isMovie) "movie" else "tv") + "/$id/external_ids") ?: return null
+        val imdb = j.str("imdb_id")?.takeIf { it.startsWith("tt") } ?: return null
+        imdbIds[k] = imdb
+        return imdb
+    }
+
+    companion object {
+        private const val IMG = "https://image.tmdb.org/t/p"
+        private var instance: Tmdb? = null
+        /** One client per key (its caches are shared); a new one when the key changes on the phone setup page. */
+        val shared: Tmdb
+            @Synchronized get() = instance?.takeIf { it.key == Config.tmdbKey } ?: Tmdb(Config.tmdbKey).also { instance = it }
+    }
 }

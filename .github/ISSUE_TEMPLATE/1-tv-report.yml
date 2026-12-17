@@ -1,0 +1,70 @@
+name: Tested on my TV
+description: Tell us how Veil runs on your TV or streamer. Every report goes into the "Tested TVs" list.
+title: "TV report: "
+labels: ["tv report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying Veil! This helps others know whether it works on their TV.
+        You'll find the model and Android version in the TV's Settings › System › About.
+  - type: input
+    id: device
+    attributes:
+      label: TV or streamer
+      description: Brand and model
+      placeholder: e.g. Chromecast with Google TV (4K), Nvidia Shield TV Pro, Sony Bravia XR-55A80J
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android version
+      placeholder: e.g. Android TV 12
+    validations:
+      required: true
+  - type: input
+    id: veil
+    attributes:
+      label: Veil version
+      description: Shown in the Veil menu › Updates
+      placeholder: e.g. 3.0.4
+  - type: dropdown
+    id: computer
+    attributes:
+      label: Installed from
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Built from source
+    validations:
+      required: true
+  - type: dropdown
+    id: verdict
+    attributes:
+      label: How does it run?
+      options:
+        - Works great
+        - Works, with small problems
+        - Installed, but something important doesn't work
+        - Couldn't install
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works
+      options:
+        - label: The Home button opens Veil
+        - label: Continue Watching (tracker sign-in)
+        - label: Ad blocking (Private DNS)
+        - label: Screensaver (Veil Ambient)
+        - label: Lyrics / visualizer while music plays
+        - label: Updating from the Veil menu
+        - label: Smooth scrolling and animations
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?
+      description: What didn't work, what felt slow, screenshots, the installer's last lines if it failed.
